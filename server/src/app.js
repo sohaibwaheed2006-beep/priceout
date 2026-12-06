@@ -12,6 +12,10 @@ export function createApp() {
   // Do not tell visitors which framework we use
   app.disable('x-powered-by');
 
+  // On Vercel, requests pass through Vercel's proxy first.
+  // This lets the rate limiter see each visitor's real IP address.
+  if (process.env.VERCEL) app.set('trust proxy', 1);
+
   // Only our React website may call this API from a browser
   app.use(cors({ origin: config.clientOrigins }));
 

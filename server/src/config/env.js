@@ -6,8 +6,9 @@ export const config = {
   // Port the API listens on
   port: Number(process.env.PORT) || 5000,
 
-  // MongoDB connection string (local database called "pricescout")
-  mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/pricescout',
+  // MongoDB connection string (local database called "pricescout").
+  // MONGODB_URI is the name Vercel's MongoDB Atlas integration uses.
+  mongoUri: process.env.MONGO_URI || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/pricescout',
 
   // Websites allowed to call the API (CORS). Several can be given, separated by commas.
   clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((origin) => origin.trim()),

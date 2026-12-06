@@ -162,6 +162,14 @@ Run the unit tests with `npm test`. Allow location access in the browser to see 
 
 > **Keep `server/.env` private.** It holds your API key. Never commit it to git.
 
+### Deploying on Vercel
+
+The website and the API are deployed together as one Vercel project:
+
+- `vercel.json` installs both folders, builds the React site into `client/dist` and sends every `/api/...` request to `api/index.js`.
+- `api/index.js` connects to MongoDB once, then passes each request to the same Express app used locally.
+- The live site needs a cloud database. Connect **MongoDB Atlas** (free tier) in Vercel under *Storage*, or add `MONGO_URI` yourself. Then add `GEMINI_API_KEY` under *Settings → Environment Variables*.
+
 ---
 
 ## API reference
