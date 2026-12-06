@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="PriceScout Pakistan compares live prices from Pakistani stores, shows a fair price range and lists nearby shops." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>PriceScout Pakistan: compare prices and find shops near you</title>
+    <script>
+      // Apply the saved theme before first paint to avoid a light/dark flash
+      (function () {
+        try {
+          var saved = localStorage.getItem('pricescout-theme');
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>PriceScout needs JavaScript enabled to run.</noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
