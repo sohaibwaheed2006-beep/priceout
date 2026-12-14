@@ -1,6 +1,7 @@
 // Controllers for searching: check the request, call the service, send JSON back.
 import { searchEverywhere, suggestFromSaved } from '../services/searchService.js';
 import { understandDescription } from '../services/aiService.js';
+import { saveHistory } from '../services/historyService.js';
 import { CATEGORIES } from '../scrapers/stores.js';
 import { ApiError, parseIntParam, requireString } from '../utils/validate.js';
 
@@ -18,7 +19,9 @@ export async function search(req, res) {
   const q = requireString(req.query.q, 'q', { min: 2, max: 80 });
   const category = parseCategory(req.query.category);
   const refresh = req.query.refresh === '1'; // "Check stores again" button
-  res.json(await searchEverywhere(q, { category, refresh }));
+  const result = await searchEverywhere(q, { category, refresh });
+  await saveHistory(req.user, { type: 'search', key: `${q.toLowerCase()}|${category || ''}`, title: q, category });
+  res.json(result);
 }
 
 // GET /api/suggest?q=kurta   (instant, from saved listings only)

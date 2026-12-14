@@ -1,6 +1,6 @@
 // The search box with suggestions.
 // While typing, suggestions come from products already saved in MongoDB (instant).
-// Pressing Enter (or "Compare") opens the search page, which asks every real store.
+// Pressing Enter (or "Search") opens the search page, which asks every real store.
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api.js';
@@ -138,7 +138,7 @@ export function SearchBar({ size = 'md', initialQuery = '', autoFocus = false, c
             type="submit"
             className={`btn-primary absolute top-1/2 -translate-y-1/2 ${large ? 'right-2 px-5 py-3' : 'right-1 rounded-lg px-3 py-1.5 text-sm'}`}
           >
-            Compare
+            Search
           </button>
         </div>
       </form>
@@ -176,7 +176,7 @@ export function SearchBar({ size = 'md', initialQuery = '', autoFocus = false, c
             onClick={goToResults}
             className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-brand-700 hover:bg-slate-50 dark:text-brand-300 dark:hover:bg-slate-800"
           >
-            Compare “{text}” across all stores →
+            Search all stores for “{text}” →
           </button>
         </div>
       )}

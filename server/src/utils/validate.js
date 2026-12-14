@@ -24,6 +24,24 @@ export function requireString(value, field, { min = 1, max = 200 } = {}) {
   return trimmed;
 }
 
+// An email address, always returned in small letters ("Ali@Gmail.com" -> "ali@gmail.com")
+export function requireEmail(value) {
+  const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  // something @ something . something, without spaces
+  if (email.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new ApiError(400, 'Enter a valid email address.');
+  }
+  return email;
+}
+
+// A password of 8 to 100 characters. It is not trimmed, because spaces may be part of it.
+export function requirePassword(value) {
+  if (typeof value !== 'string' || value.length < 8 || value.length > 100) {
+    throw new ApiError(400, 'The password must have 8 to 100 characters.');
+  }
+  return value;
+}
+
 // Optional whole number between min and max (uses `fallback` when it is missing)
 export function parseIntParam(value, field, { min, max, fallback }) {
   if (value === undefined || value === '') return fallback;

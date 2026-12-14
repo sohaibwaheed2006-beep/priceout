@@ -95,6 +95,12 @@ export const TagIcon = (p) => (
     <circle cx="7.5" cy="7.5" r="1.5" />
   </Icon>
 );
+export const UserIcon = (p) => (
+  <Icon {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21a8 8 0 0 1 16 0" />
+  </Icon>
+);
 export const RefreshIcon = (p) => (
   <Icon {...p}>
     <path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" />

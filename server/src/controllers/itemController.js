@@ -3,6 +3,7 @@ import { Listing } from '../models/Listing.js';
 import { getListingDetails } from '../services/compareService.js';
 import { explainPrice } from '../services/aiService.js';
 import { toListingCard } from '../services/searchService.js';
+import { saveHistory } from '../services/historyService.js';
 import { CATEGORIES, STORES } from '../scrapers/stores.js';
 import { ApiError, parseIntParam } from '../utils/validate.js';
 import { daysAgo } from '../utils/dates.js';
@@ -12,7 +13,10 @@ const ADVICE_KEEP_MS = 12 * 60 * 60 * 1000;
 
 // GET /api/items/:id
 export async function getItem(req, res) {
-  res.json(await getListingDetails(req.params.id));
+  const details = await getListingDetails(req.params.id);
+  const { id, title, storeName, price } = details.item;
+  await saveHistory(req.user, { type: 'product', key: id, listing: id, title, storeName, price });
+  res.json(details);
 }
 
 // GET /api/items/:id/advice   (a separate request, because the AI is slower than the rest of the page)

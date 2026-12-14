@@ -8,6 +8,8 @@ import SearchPage from './pages/SearchPage.jsx';
 import ItemPage from './pages/ItemPage.jsx';
 import NearbyPage from './pages/NearbyPage.jsx';
 import PriceCheckPage from './pages/PriceCheckPage.jsx';
+import AuthPage from './pages/AuthPage.jsx';
+import HistoryPage from './pages/HistoryPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 export default function App() {
@@ -34,6 +36,10 @@ export default function App() {
           <Route path="/item/:id" element={<ItemPage />} />
           <Route path="/nearby" element={<NearbyPage />} />
           <Route path="/check" element={<PriceCheckPage />} />
+          {/* key: changing between the two forms starts with empty fields */}
+          <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+          <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
+          <Route path="/history" element={<HistoryPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

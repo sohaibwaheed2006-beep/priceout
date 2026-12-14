@@ -64,4 +64,15 @@ export const api = {
   nearby: ({ lat, lng, kind, stores, radius }, { signal } = {}) =>
     request(`/nearby?${queryString({ lat, lng, kind, stores: stores?.join(','), radius })}`, { signal }),
   priceCheck: (payload) => request('/price-check', { method: 'POST', body: payload }),
+
+  // Account. The browser keeps the login cookie and sends it with every request by itself.
+  me: () => request('/auth/me'),
+  signup: (details) => request('/auth/signup', { method: 'POST', body: details }),
+  login: (details) => request('/auth/login', { method: 'POST', body: details }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+
+  // History of the logged-in user
+  history: ({ signal } = {}) => request('/history', { signal }),
+  deleteHistory: (id) => request(`/history/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  clearHistory: () => request('/history', { method: 'DELETE' }),
 };

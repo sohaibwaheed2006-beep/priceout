@@ -2,6 +2,7 @@
 import { getListingDetails } from '../services/compareService.js';
 import { searchEverywhere } from '../services/searchService.js';
 import { findNearbyShops } from '../services/nearbyService.js';
+import { saveHistory } from '../services/historyService.js';
 import { isSameVersion, ptaStatus } from '../utils/matching.js';
 import { checkPrice } from '../utils/priceCheck.js';
 import { computePriceRange } from '../utils/priceRange.js';
@@ -62,6 +63,16 @@ export async function priceCheck(req, res) {
       }));
     }
   }
+
+  // 4. Remember the check for logged-in users
+  await saveHistory(req.user, {
+    type: 'check',
+    key: `${body.listingId || title.toLowerCase()}|${price}`,
+    listing: body.listingId || null,
+    title,
+    price,
+    verdict: result.verdict,
+  });
 
   res.json({ title, range, note, ...result });
 }

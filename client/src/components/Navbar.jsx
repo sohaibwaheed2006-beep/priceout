@@ -1,7 +1,9 @@
-// The top bar: logo, search box, links to "Nearby shops" and "Check price", and the dark mode button.
+// The top bar: logo, search box, links to "Nearby shops" and "Check price", the account link
+// ("Log in", or the user's name) and the dark mode button.
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
-import { LogoMark, MapPinIcon, MoonIcon, SunIcon, TagIcon } from './Icons.jsx';
+import { LogoMark, MapPinIcon, MoonIcon, SunIcon, TagIcon, UserIcon } from './Icons.jsx';
 import { SearchBar } from './SearchBar.jsx';
 
 // NavLink tells us if its page is open, so the current page's link is highlighted
@@ -10,9 +12,13 @@ const navClass = ({ isActive }) =>
 
 export function Navbar() {
   const { theme, toggleTheme } = useTheme();
-  const { pathname } = useLocation();
+  const { user, ready } = useAuth();
+  const { pathname, search, state } = useLocation();
   // The home and search pages have their own big search bar
   const showSearch = pathname !== '/' && pathname !== '/search';
+  // After logging in, the shopper returns to the page that is open now
+  const onAuthPage = pathname === '/login' || pathname === '/signup';
+  const loginState = onAuthPage ? state : { from: pathname + search };
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/80 backdrop-blur-lg dark:border-slate-800/80 dark:bg-slate-950/80">
@@ -36,6 +42,23 @@ export function Navbar() {
             <TagIcon className="h-5 w-5" />
             <span className="hidden md:inline">Check price</span>
           </NavLink>
+          {/* Invisible until we know if somebody is logged in, so the text does not jump */}
+          {user ? (
+            <NavLink to="/history" className={navClass} aria-label={`${user.name}: my history`} title="My history">
+              <UserIcon className="h-5 w-5" />
+              <span className="hidden max-w-36 truncate md:inline">{user.name}</span>
+            </NavLink>
+          ) : (
+            <NavLink
+              to="/login"
+              state={loginState}
+              className={(link) => `${navClass(link)} ${ready ? '' : 'invisible'}`}
+              aria-label="Log in"
+            >
+              <UserIcon className="h-5 w-5" />
+              <span className="hidden md:inline">Log in</span>
+            </NavLink>
+          )}
           <button
             type="button"
             onClick={toggleTheme}

@@ -6,12 +6,15 @@ import { describe, search, suggest } from '../controllers/searchController.js';
 import { getAdvice, getDeals, getItem, getStores } from '../controllers/itemController.js';
 import { nearby } from '../controllers/nearbyController.js';
 import { priceCheck } from '../controllers/priceCheckController.js';
+import { login, logout, me, signup } from '../controllers/authController.js';
+import { getHistory, removeAllHistory, removeHistoryEntry } from '../controllers/historyController.js';
+import { loadUser, requireUser } from '../middleware/auth.js';
 import { aiEnabled } from '../services/gemini.js';
 import { Listing } from '../models/Listing.js';
 
 const router = Router();
 
-// Stricter limits for routes that contact real store websites or the AI (per 10 minutes)
+// Stricter limits for routes that contact real store websites or the AI, and for logging in (per 10 minutes)
 const storeLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 60,
@@ -21,6 +24,13 @@ const aiLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 30,
   message: { error: { message: 'Too many AI requests. Please wait a few minutes.' } },
+});
+
+// Stops somebody from trying many passwords
+const loginLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 30,
+  message: { error: { message: 'Too many tries. Please wait a few minutes.' } },
 });
 
 // Is the API, the database and the AI working?
@@ -41,13 +51,24 @@ router.get('/health', async (req, res) => {
   });
 });
 
-// Searching
-router.get('/search', storeLimiter, search); // live search across all stores
+// Accounts (optional: everything below except the history also works without logging in)
+router.post('/auth/signup', loginLimiter, signup);
+router.post('/auth/login', loginLimiter, login);
+router.post('/auth/logout', logout);
+router.get('/auth/me', loadUser, me); // who is logged in?
+
+// History of the logged-in user
+router.get('/history', loadUser, requireUser, getHistory);
+router.delete('/history', loadUser, requireUser, removeAllHistory);
+router.delete('/history/:id', loadUser, requireUser, removeHistoryEntry);
+
+// Searching. loadUser finds out if somebody is logged in, so the search can be added to their history.
+router.get('/search', storeLimiter, loadUser, search); // live search across all stores
 router.get('/suggest', suggest); // instant suggestions while typing
 router.post('/ai/describe', aiLimiter, describe); // "describe it" -> search words
 
 // One product
-router.get('/items/:id', storeLimiter, getItem); // product + prices at other stores
+router.get('/items/:id', storeLimiter, loadUser, getItem); // product + prices at other stores
 router.get('/items/:id/advice', aiLimiter, getAdvice); // AI price advice
 
 // Home page lists
@@ -56,6 +77,6 @@ router.get('/stores', getStores); // the stores we compare
 
 // Shops and price check
 router.get('/nearby', nearby); // real shops near a location
-router.post('/price-check', storeLimiter, priceCheck); // "I'm about to buy this for Rs X"
+router.post('/price-check', storeLimiter, loadUser, priceCheck); // "I'm about to buy this for Rs X"
 
 export default router;

@@ -7,7 +7,12 @@ async function start() {
   await connectDB();
 
   const app = createApp();
-  app.listen(config.port, () => {
+  app.listen(config.port, (err) => {
+    // For example when another program already uses this port
+    if (err) {
+      console.error('[api] could not start:', err.message);
+      process.exit(1);
+    }
     console.log(`[api] PriceScout API running on http://localhost:${config.port}/api`);
     console.log(`[api] Gemini AI: ${config.geminiApiKey ? 'enabled' : 'disabled (set GEMINI_API_KEY)'}`);
   });

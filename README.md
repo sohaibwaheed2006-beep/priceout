@@ -20,6 +20,7 @@ Built only with **HTML, CSS, JavaScript, Tailwind CSS, React, Node.js (Express) 
 | **Out of stock → alternative** | If the item is out of stock, the page shows the cheapest store that has it and lists the address of its nearest branch. |
 | **Nearby shops** | Real shops from OpenStreetMap, stored in MongoDB with a `2dsphere` index and listed nearest first (`$geoNear`) with name, address, distance, phone and opening hours. |
 | **Sales near me** | Real discounts from store websites (last 3 days). Branches of chains with a sale today get a **SALE** badge. |
+| **Optional login** | Sign up and log in with an email and password to save a history of searches, opened products and price checks ("My history"). Everything else works without an account. There is no password reset. |
 | **UX** | Light and dark mode, mobile-first layout, loading skeletons, empty and error states, and an accessible search combobox. |
 
 ---
@@ -49,7 +50,7 @@ Built only with **HTML, CSS, JavaScript, Tailwind CSS, React, Node.js (Express) 
 ```mermaid
 flowchart LR
   subgraph Client["React + Tailwind (Vite)"]
-    Pages --> Ctx["Context: Theme, Location"]
+    Pages --> Ctx["Context: Theme, Location, Auth"]
     Pages --> API["services/api.js"]
   end
   API -- "REST /api" --> Express
@@ -75,6 +76,9 @@ The database is `pricescout` on the local MongoDB server (`mongodb://127.0.0.1:2
 | `searchcache` | Which listings a search returned, and when | `key` unique |
 | `shops` | Real shops from OpenStreetMap with address and location | `location` **2dsphere** |
 | `shopareas` | Which map areas were already downloaded, so each is downloaded at most once a week | `key` unique |
+| `users` | Accounts: name, email and password hash | `email` unique |
+| `sessions` | Who is logged in (hash of the cookie's token) | `tokenHash` unique, TTL on `expiresAt` |
+| `history` | What each user searched, opened and checked | `{user, type, key}` unique |
 
 ---
 
@@ -109,18 +113,19 @@ semester_project_web/
 │   └── src/
 │       ├── components/             SearchBar, ListingCard, CompareTable, PriceRangeCard, AdviceCard,
 │       │                           PriceCheckPanel, NearbyShops, DescribeDialog, StoreStatusBar, ...
-│       ├── context/                Theme (dark mode), Location (browser GPS)
+│       ├── context/                Theme (dark mode), Location (browser GPS), Auth (logged-in user)
 │       ├── hooks/                  useFetch (loading/error/abort), useDocumentTitle
-│       ├── pages/                  Home, Search, Item, Nearby, PriceCheck, NotFound
+│       ├── pages/                  Home, Search, Item, Nearby, PriceCheck, Auth, History, NotFound
 │       ├── services/api.js         every HTTP call in one place
 │       └── utils/                  PKR formatting, categories
 └── server/
     ├── src/
     │   ├── scrapers/               robots.txt, polite fetch, parsers, 14 store adapters
-    │   ├── services/               search, compare, nearby shops, gemini, ai
+    │   ├── services/               search, compare, nearby shops, gemini, ai, sessions, history
     │   ├── controllers/  routes/   REST API
-    │   ├── models/                 Listing, ListingPrice, SearchCache, Shop, ShopArea
-    │   ├── utils/                  matching, priceRange, priceCheck, geo, validation
+    │   ├── middleware/             errorHandler, auth (who is logged in?)
+    │   ├── models/                 Listing, ListingPrice, SearchCache, Shop, ShopArea, User, Session, History
+    │   ├── utils/                  matching, priceRange, priceCheck, geo, validation, password
     │   └── jobs/warm.js            fills the database with popular searches
     └── tests/                      node:test unit tests
 ```
@@ -151,7 +156,7 @@ npm run server
 npm run client
 ```
 
-Run the 30 unit tests with `npm test`. Allow location access in the browser to see shops near you. Without it, distances are measured from central Islamabad.
+Run the 35 unit tests with `npm test`. Allow location access in the browser to see shops near you. Without it, distances are measured from central Islamabad.
 
 ### Environment variables (`server/.env`)
 
@@ -192,11 +197,20 @@ Base URL `http://localhost:5000/api`. Errors are returned as `{ "error": { "mess
 | GET | `/stores` | Stores and how many prices are saved for each |
 | GET | `/nearby?lat=&lng=&kind=&stores=&radius=` | Real shops with address and distance, nearest first |
 | POST | `/price-check` `{ listingId or query, price, lat, lng }` | Verdict, savings and cheaper options with their nearest branch address. `price` is from 1 to 10,000,000. `note` is set when PTA and non-PTA prices are mixed. |
+| POST | `/auth/signup` `{ name, email, password }` | Creates an account and logs in |
+| POST | `/auth/login` `{ email, password }` | Logs in (sets the session cookie) |
+| POST | `/auth/logout` | Ends the session |
+| GET | `/auth/me` | The logged-in user, or `null` for a visitor |
+| GET | `/history` | The newest 50 history entries of the logged-in user |
+| DELETE | `/history` or `/history/:id` | Clears the history, or removes one entry |
 
 **Security:**
 - every parameter is validated
 - JSON bodies are limited to 20 KB
-- rate limits: 600 requests per 15 minutes overall, with tighter limits for store searches and AI calls
+- rate limits: 600 requests per 15 minutes overall, with tighter limits for store searches, AI calls and logging in
+- passwords are saved only as salted scrypt hashes (Node's built-in `crypto`)
+- login uses a random token in an `httpOnly`, `sameSite` cookie (https only on the live site); MongoDB keeps only its hash, for 30 days
+- every history query includes the user's id, so people only see their own history
 - CORS is restricted to the allowed origins
 - the error handler never leaks stack traces
 - the API key is kept on the server only
@@ -208,4 +222,6 @@ Base URL `http://localhost:5000/api`. Errors are returned as `{ "error": { "mess
 - Prices come from the stores' public websites. A physical branch may charge a slightly different price from its online store.
 - Shop names and addresses come from OpenStreetMap volunteers, so some shops in Pakistan may be missing, and some addresses are written in Urdu.
 - Distances are measured in a straight line from your location.
+- A forgotten password cannot be reset, and email addresses are not verified.
+- The login cookie needs the website and the API on the same domain, as they are on Vercel and in development.
 - On Vercel, the first visit after a quiet period is slower because the API has to start again. Each running copy of the API counts its own rate limits and 2-second gaps.
