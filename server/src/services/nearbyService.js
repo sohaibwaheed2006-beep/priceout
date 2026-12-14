@@ -3,6 +3,7 @@
 //  2. MongoDB's $geoNear lists the saved shops nearest first.
 import { config } from '../config/env.js';
 import { Shop } from '../models/Shop.js';
+import { ShopArea } from '../models/ShopArea.js';
 import { STORES } from '../scrapers/stores.js';
 import { distanceKm } from '../utils/geo.js';
 
@@ -73,7 +74,7 @@ async function loadFromOverpass(lat, lng) {
         method: 'POST',
         headers: { ...REQUEST_HEADERS, 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(8000), // a healthy server answers in 1-5 seconds
       });
       // A busy server can answer with an HTML error page instead of JSON, so check the type
       const isJson = res.headers.get('content-type')?.includes('json');
@@ -114,10 +115,12 @@ async function loadFromNominatim(lat, lng, { kind, storeIds }) {
   }
 
   const found = [];
+  let answers = 0;
   for (const q of queries) {
     const url = `${NOMINATIM_URL}?format=jsonv2&extratags=1&limit=40&bounded=1&viewbox=${viewbox}&q=${encodeURIComponent(q)}`;
     const res = await fetch(url, { headers: REQUEST_HEADERS, signal: AbortSignal.timeout(10000) });
     if (res.ok) {
+      answers += 1;
       for (const place of await res.json()) {
         if (place.category !== 'shop' || !place.name) continue;
         found.push({
@@ -130,6 +133,7 @@ async function loadFromNominatim(lat, lng, { kind, storeIds }) {
     }
     await new Promise((resolve) => setTimeout(resolve, 1100)); // wait 1.1 s between requests
   }
+  if (queries.length > 0 && answers === 0) throw new Error('map servers are busy');
   return found;
 }
 
@@ -172,15 +176,21 @@ async function saveShops(elements) {
   if (updates.length > 0) await Shop.bulkWrite(updates);
 }
 
-// We remember which areas were downloaded, so each area is downloaded at most once a week.
+// We remember in MongoDB (collection "shopareas") which areas were downloaded, so each area is downloaded
+// at most once a week, even after the server restarts.
 // An "area" is a grid cell of about 5 km (lat/lng rounded to 0.05).
 const AREA_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
-const downloadedAreas = new Map(); // "cell|what" -> time of download
 let overpassDownUntil = 0; // after Overpass fails, skip it for 10 minutes
 
-function wasDownloadedRecently(key) {
-  const time = downloadedAreas.get(key) || 0;
-  return Date.now() - time < AREA_REFRESH_MS;
+// Was at least one of these keys downloaded in the last 7 days?
+async function wasDownloadedRecently(keys) {
+  const oldestAllowed = new Date(Date.now() - AREA_REFRESH_MS);
+  const area = await ShopArea.findOne({ key: { $in: keys }, downloadedAt: { $gte: oldestAllowed } }).lean();
+  return area !== null;
+}
+
+async function rememberDownload(key) {
+  await ShopArea.updateOne({ key }, { $set: { downloadedAt: new Date() } }, { upsert: true });
 }
 
 /** Makes sure MongoDB has the real shops around this point. */
@@ -189,13 +199,13 @@ async function ensureShopsAround(lat, lng, need = {}) {
   const allKey = `${cell}|all`; // Overpass downloads everything in the area at once
   const what = need.storeIds ? need.storeIds.join('+') : need.kind || 'any';
   const needKey = `${cell}|${what}`; // Nominatim downloads only what was asked
-  if (wasDownloadedRecently(allKey) || wasDownloadedRecently(needKey)) return;
+  if (await wasDownloadedRecently([allKey, needKey])) return;
 
   // Try Overpass first
   if (Date.now() > overpassDownUntil) {
     try {
       await saveShops(await loadFromOverpass(lat, lng));
-      downloadedAreas.set(allKey, Date.now());
+      await rememberDownload(allKey);
       return;
     } catch {
       overpassDownUntil = Date.now() + 10 * 60 * 1000;
@@ -204,7 +214,7 @@ async function ensureShopsAround(lat, lng, need = {}) {
 
   // Overpass is down: use Nominatim for what was asked
   await saveShops(await loadFromNominatim(lat, lng, need));
-  downloadedAreas.set(needKey, Date.now());
+  await rememberDownload(needKey);
 }
 
 // ---- Step 2: list the nearest shops from MongoDB ----

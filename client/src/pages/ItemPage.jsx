@@ -124,7 +124,8 @@ export default function ItemPage() {
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <CompareTable offers={offers} />
-          <PriceCheckPanel listing={item} />
+          {/* key: opening another product starts with an empty form, so an old verdict never stays on screen */}
+          <PriceCheckPanel key={item.id} listing={item} />
         </div>
         <div className="space-y-6">
           <PriceRangeCard range={range} price={item.price} offers={offers} similarRange={similarRange} />

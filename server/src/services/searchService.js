@@ -4,7 +4,7 @@ import { Listing } from '../models/Listing.js';
 import { ListingPrice } from '../models/ListingPrice.js';
 import { SearchCache } from '../models/SearchCache.js';
 import { searchStores } from '../scrapers/index.js';
-import { escapeRegex } from '../utils/validate.js';
+import { ApiError, escapeRegex } from '../utils/validate.js';
 import { guessCategory, isRelevant, tokenize } from '../utils/matching.js';
 import { computePriceRange } from '../utils/priceRange.js';
 import { startOfDayUTC } from '../utils/dates.js';
@@ -108,6 +108,7 @@ function buildResult({ query, category, listings, statuses, fetchedAt, source })
  *  1. A saved answer younger than 6 hours is reused (source "cache").
  *  2. Otherwise all stores are asked live (source "live").
  *  3. If every store fails, the last saved answer is shown and marked "stale".
+ *     Without a saved answer the shopper gets an error, and nothing is saved, so the next search tries again.
  */
 export async function searchEverywhere(rawQuery, { category = null, refresh = false } = {}) {
   const query = cleanQuery(rawQuery);
@@ -129,8 +130,9 @@ export async function searchEverywhere(rawQuery, { category = null, refresh = fa
 
   // 3. No store answered: show the old answer if we have one
   const anyStoreAnswered = statuses.some((s) => s.ok);
-  if (!anyStoreAnswered && cached) {
-    return buildResult({ ...cached, statuses, source: 'stale' });
+  if (!anyStoreAnswered) {
+    if (cached) return buildResult({ ...cached, statuses, source: 'stale' });
+    throw new ApiError(503, 'The stores could not be reached right now. Please try again in a minute.');
   }
 
   // Keep only results that really match the search, save them and remember this search

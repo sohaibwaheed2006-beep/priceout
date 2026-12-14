@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { computePriceRange, roundPrice } from '../src/utils/priceRange.js';
 import { checkPrice } from '../src/utils/priceCheck.js';
 import { parseAmount, parseDescription } from '../src/utils/describe.js';
+import { requirePrice } from '../src/utils/validate.js';
 
 test('roundPrice uses shop-friendly steps', () => {
   assert.equal(roundPrice(347), 350);
@@ -58,4 +59,15 @@ test('parseDescription extracts query, category and budget', () => {
   assert.equal(r.query, 'black samsung phone');
   assert.equal(r.category, 'electronics');
   assert.equal(r.maxPrice, 60000);
+});
+
+test('parseDescription removes people and features that store titles do not contain', () => {
+  assert.equal(parseDescription('Air fryer for a small family').query, 'air fryer');
+  assert.equal(parseDescription('Samsung phone with good camera under 60k').query, 'samsung phone');
+});
+
+test('requirePrice accepts prices up to 1 crore', () => {
+  assert.equal(requirePrice(1200000, 'price'), 1200000);
+  assert.throws(() => requirePrice(0, 'price'), /between 1 and 10,000,000/);
+  assert.throws(() => requirePrice(10000001, 'price'), /between 1 and 10,000,000/);
 });

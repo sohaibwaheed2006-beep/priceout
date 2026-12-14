@@ -4,17 +4,19 @@ Search for any product (phones, clothes, groceries, beauty, home appliances), co
 
 Built only with **HTML, CSS, JavaScript, Tailwind CSS, React, Node.js (Express) and MongoDB**.
 
+**Live website:** https://priceout.vercel.app
+
 ---
 
 ## Features
 
 | Feature | What it does |
 |---|---|
-| **Live store search** | One search asks every relevant store in parallel. Results are saved in MongoDB and reused for 6 hours. If every store fails, the last saved prices are shown and marked as old. |
+| **Live store search** | One search asks every relevant store in parallel. Results are saved in MongoDB and reused for 6 hours. If every store fails, the last saved prices are shown and marked as old. Without saved prices, a clear error is shown and nothing is saved. |
 | **Describe it** | Type what you want in English or Roman Urdu, for example *"ammi ke liye kala lawn suit 5000 se kam"*. The AI turns it into a search, a category and a budget filter. |
-| **Same product at every store** | Titles are matched by brand and model number. Storage size, variant (Pro/Max/Plus), PTA status and accessories are told apart, so an *iPhone 16* is never compared with an *iPhone 16 Pro Max* or a phone case. |
+| **Same product at every store** | Titles are matched by brand and model number. Storage size, variant (Pro/Max/Plus), PTA status, used phones and accessories are told apart, so an *iPhone 16* is never compared with an *iPhone 16 Pro Max* or a phone case. If only one title mentions PTA and the prices are more than 25% apart, they are treated as different versions. |
 | **AI fair price range** | Every price saved for the product (all stores, every day it was seen) gives a fair range: unusual prices are dropped, then the 25th–75th percentile is taken. Gemini explains the result in plain words but never invents numbers. |
-| **"I'm about to buy this"** | Enter the price a shop is asking. You get a verdict (Best / Good / Fair / Overpriced), how much you could save, and the cheaper stores with the **address of their nearest branch**. |
+| **"I'm about to buy this"** | Enter the price a shop is asking. You get a verdict (Best / Good / Fair / Overpriced), how much you could save, and the cheaper stores with the **address of their nearest branch**. When you type a product name, only that exact version is compared. |
 | **Out of stock → alternative** | If the item is out of stock, the page shows the cheapest store that has it and lists the address of its nearest branch. |
 | **Nearby shops** | Real shops from OpenStreetMap, stored in MongoDB with a `2dsphere` index and listed nearest first (`$geoNear`) with name, address, distance, phone and opening hours. |
 | **Sales near me** | Real discounts from store websites (last 3 days). Branches of chains with a sale today get a **SALE** badge. |
@@ -64,7 +66,7 @@ flowchart LR
 
 ### MongoDB collections
 
-The database is `pricescout` on the local MongoDB server (`mongodb://127.0.0.1:27017`).
+The database is `pricescout` on the local MongoDB server (`mongodb://127.0.0.1:27017`). The live website uses a cloud database.
 
 | Collection | Holds | Key indexes |
 |---|---|---|
@@ -72,6 +74,7 @@ The database is `pricescout` on the local MongoDB server (`mongodb://127.0.0.1:2
 | `listingprices` | Price of each listing on each day it was seen (input for the fair range) | `{listing, date}` unique |
 | `searchcache` | Which listings a search returned, and when | `key` unique |
 | `shops` | Real shops from OpenStreetMap with address and location | `location` **2dsphere** |
+| `shopareas` | Which map areas were already downloaded, so each is downloaded at most once a week | `key` unique |
 
 ---
 
@@ -101,6 +104,7 @@ Gemini receives only these computed numbers and writes 2–3 sentences of advice
 
 ```
 semester_project_web/
+├── api/index.js                    entry point of the API on Vercel
 ├── client/                         React + Tailwind (Vite)
 │   └── src/
 │       ├── components/             SearchBar, ListingCard, CompareTable, PriceRangeCard, AdviceCard,
@@ -115,7 +119,7 @@ semester_project_web/
     │   ├── scrapers/               robots.txt, polite fetch, parsers, 14 store adapters
     │   ├── services/               search, compare, nearby shops, gemini, ai
     │   ├── controllers/  routes/   REST API
-    │   ├── models/                 Listing, ListingPrice, SearchCache, Shop
+    │   ├── models/                 Listing, ListingPrice, SearchCache, Shop, ShopArea
     │   ├── utils/                  matching, priceRange, priceCheck, geo, validation
     │   └── jobs/warm.js            fills the database with popular searches
     └── tests/                      node:test unit tests
@@ -147,7 +151,7 @@ npm run server
 npm run client
 ```
 
-Run the unit tests with `npm test`. Allow location access in the browser to see shops near you. Without it, distances are measured from central Islamabad.
+Run the 30 unit tests with `npm test`. Allow location access in the browser to see shops near you. Without it, distances are measured from central Islamabad.
 
 ### Environment variables (`server/.env`)
 
@@ -187,7 +191,7 @@ Base URL `http://localhost:5000/api`. Errors are returned as `{ "error": { "mess
 | GET | `/deals?category=&limit=` | Real current discounts |
 | GET | `/stores` | Stores and how many prices are saved for each |
 | GET | `/nearby?lat=&lng=&kind=&stores=&radius=` | Real shops with address and distance, nearest first |
-| POST | `/price-check` `{ listingId or query, price, lat, lng }` | Verdict, savings and cheaper options with their nearest branch address |
+| POST | `/price-check` `{ listingId or query, price, lat, lng }` | Verdict, savings and cheaper options with their nearest branch address. `price` is from 1 to 10,000,000. `note` is set when PTA and non-PTA prices are mixed. |
 
 **Security:**
 - every parameter is validated
@@ -204,3 +208,4 @@ Base URL `http://localhost:5000/api`. Errors are returned as `{ "error": { "mess
 - Prices come from the stores' public websites. A physical branch may charge a slightly different price from its online store.
 - Shop names and addresses come from OpenStreetMap volunteers, so some shops in Pakistan may be missing, and some addresses are written in Urdu.
 - Distances are measured in a straight line from your location.
+- On Vercel, the first visit after a quiet period is slower because the API has to start again. Each running copy of the API counts its own rate limits and 2-second gaps.

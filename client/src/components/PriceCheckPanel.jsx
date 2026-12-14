@@ -130,6 +130,7 @@ export function PriceCheckPanel({ listing, initialQuery = '' }) {
                 prices
               </p>
             )}
+            {result.note && <p className="mt-2 text-xs text-white/95">{result.note}</p>}
           </div>
 
           {result.cheaperOptions.length > 0 && (

@@ -4,7 +4,14 @@ import { Listing } from '../models/Listing.js';
 import { ListingPrice } from '../models/ListingPrice.js';
 import { ApiError, isObjectId } from '../utils/validate.js';
 import { daysAgo } from '../utils/dates.js';
-import { SAME_PRODUCT_THRESHOLD, SIMILAR_THRESHOLD, searchQueryFromTitle, similarity, tokenize } from '../utils/matching.js';
+import {
+  SAME_PRODUCT_THRESHOLD,
+  SIMILAR_THRESHOLD,
+  isPtaPriceGap,
+  searchQueryFromTitle,
+  similarity,
+  tokenize,
+} from '../utils/matching.js';
 import { computePriceRange } from '../utils/priceRange.js';
 import { searchEverywhere, toListingCard } from './searchService.js';
 
@@ -35,8 +42,10 @@ async function findMatches(listing) {
     .limit(300)
     .lean();
 
-  // Score every candidate
-  const scored = candidates.map((doc) => ({ doc, score: similarity(listing.title, doc.title) }));
+  // Score every candidate (PTA-approved and non-PTA versions of a phone are never compared)
+  const scored = candidates
+    .filter((doc) => !isPtaPriceGap(listing, doc))
+    .map((doc) => ({ doc, score: similarity(listing.title, doc.title) }));
 
   // Same product: high score and a different store. Only the cheapest listing of each store is kept.
   const sameSorted = scored

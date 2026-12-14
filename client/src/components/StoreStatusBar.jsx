@@ -14,7 +14,7 @@ export function StoreStatusBar({ statuses = [] }) {
         {statuses.map((s) => (
           <li
             key={s.store}
-            title={s.error || `${s.count} matching items`}
+            title={s.error || `${s.count} items returned by this store`}
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
               s.ok
                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'

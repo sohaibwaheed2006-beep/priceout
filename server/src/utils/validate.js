@@ -34,11 +34,14 @@ export function parseIntParam(value, field, { min, max, fallback }) {
   return n;
 }
 
-// A price in rupees: a positive number up to 10 lac
+// The highest price we accept: 1 crore rupees (the most expensive TVs cost about 77 lac)
+const MAX_PRICE = 10000000;
+
+// A price in rupees: from Rs 1 up to 1 crore
 export function requirePrice(value, field) {
   const n = typeof value === 'string' ? Number(value) : value;
-  if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0 || n > 1000000) {
-    throw new ApiError(400, `"${field}" must be a positive number`);
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 1 || n > MAX_PRICE) {
+    throw new ApiError(400, `"${field}" must be a number between 1 and 10,000,000`);
   }
   return Math.round(n * 100) / 100;
 }

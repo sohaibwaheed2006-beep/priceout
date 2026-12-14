@@ -2,9 +2,19 @@
 import { getListingDetails } from '../services/compareService.js';
 import { searchEverywhere } from '../services/searchService.js';
 import { findNearbyShops } from '../services/nearbyService.js';
+import { isSameVersion, ptaStatus } from '../utils/matching.js';
 import { checkPrice } from '../utils/priceCheck.js';
+import { computePriceRange } from '../utils/priceRange.js';
 import { ApiError, isObjectId, requirePrice } from '../utils/validate.js';
 import { parseLatLng } from '../utils/geo.js';
+
+// PTA-approved phones cost much more than non-PTA ones. If the shopper did not say which one it is
+// and the stores have both, tell them how to get an exact answer.
+function ptaNote(query, offers) {
+  const statuses = offers.map((offer) => ptaStatus(offer.title));
+  if (ptaStatus(query) || !statuses.includes('pta') || !statuses.includes('nonpta')) return null;
+  return 'These prices mix PTA approved and non-PTA phones. Add "PTA approved" or "non PTA" to the product name for an exact check.';
+}
 
 // POST /api/price-check
 // body: { listingId or query, price, lat, lng }
@@ -19,6 +29,7 @@ export async function priceCheck(req, res) {
   let title;
   let offers;
   let range;
+  let note = null;
   if (body.listingId) {
     if (!isObjectId(body.listingId)) throw new ApiError(400, 'Invalid listingId');
     const details = await getListingDetails(body.listingId);
@@ -30,8 +41,10 @@ export async function priceCheck(req, res) {
     if (query.length < 2) throw new ApiError(400, 'Send a "listingId" or a product "query"');
     const found = await searchEverywhere(query);
     title = query;
-    offers = found.results;
-    range = found.range;
+    // A search for "iphone 16" also finds the Plus and Pro Max, so keep only the version that was typed
+    offers = found.results.filter((offer) => isSameVersion(offer.title, query));
+    range = computePriceRange(offers.filter((offer) => offer.inStock).map((offer) => offer.price));
+    note = ptaNote(query, offers);
   }
 
   // 2. Compare the shopper's price
@@ -50,5 +63,5 @@ export async function priceCheck(req, res) {
     }
   }
 
-  res.json({ title, range, ...result });
+  res.json({ title, range, note, ...result });
 }

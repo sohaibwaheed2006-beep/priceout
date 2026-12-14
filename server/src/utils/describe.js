@@ -32,8 +32,12 @@ export function parseDescription(text) {
   const maxPrice = maxMatch ? parseAmount(maxMatch[1]) : null;
   const minPrice = minMatch ? parseAmount(minMatch[1]) : null;
 
-  // 2. Remove the price phrases and "for my mother" style phrases, keep the product words
-  const cleaned = lower.replace(ANY_PRICE_PHRASE, ' ').replace(/\bfor (?:my|a|the) \w+/g, ' ');
+  // 2. Remove the price phrases, "for my mother" / "for a small family" and "with good camera",
+  //    because store titles do not contain them. The product words are kept.
+  const cleaned = lower
+    .replace(ANY_PRICE_PHRASE, ' ')
+    .replace(/\bfor (?:my|a|the) (?:small |big |large )?\w+/g, ' ')
+    .replace(/\bwith (?:a )?(?:good|nice|great|best|long|big) \w+/g, ' ');
   const words = tokenize(cleaned).filter((word) => !/^\d+$/.test(word) || word.length <= 3);
 
   return {

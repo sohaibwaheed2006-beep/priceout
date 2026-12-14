@@ -18,7 +18,10 @@ export async function understandDescription(text) {
     const result = await generateJson({
       prompt:
         'A shopper in Pakistan describes what they want to buy. Convert it into a short store search query ' +
-        '(2-5 words, English product words a store title would contain; translate Urdu/Roman Urdu like "joote" -> "shoes"). ' +
+        '(1-4 words, only English words a store title would contain: product type, brand, model, colour; ' +
+        'translate Urdu/Roman Urdu like "joote" -> "shoes"). ' +
+        'Leave out opinions, features and people, because store titles do not contain them: ' +
+        '"Dell laptop with long battery for my son" -> "Dell laptop", "big microwave for a large family" -> "microwave". ' +
         'Extract the budget in PKR if given ("50k" = 50000, "1 lac" = 100000). Use null when not given.\n\n' +
         `Shopper: """${text.slice(0, 500)}"""`,
       // The exact shape we want back
