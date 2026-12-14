@@ -182,7 +182,7 @@ Base URL `http://localhost:5000/api`. Errors are returned as `{ "error": { "mess
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | API, database and AI status |
+| GET | `/health` | API, database and AI status (the database is tested with one small real query) |
 | GET | `/search?q=&category=&refresh=1` | Live search across stores. Returns `results`, `range`, `statuses` (per store) and `source` (live, cache or stale). |
 | GET | `/suggest?q=` | Instant suggestions from saved listings |
 | POST | `/ai/describe` `{ text }` | Description → `{ query, category, maxPrice, minPrice }` |

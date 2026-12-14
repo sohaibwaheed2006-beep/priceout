@@ -14,6 +14,7 @@ export function SearchBar({ size = 'md', initialQuery = '', autoFocus = false, c
   const navigate = useNavigate();
   const listId = useId(); // unique id, links the input to its suggestion list (for screen readers)
   const wrapperRef = useRef(null);
+  const inputRef = useRef(null);
   const [query, setQuery] = useState(initialQuery);
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false); // is the suggestion box open?
@@ -70,6 +71,7 @@ export function SearchBar({ size = 'md', initialQuery = '', autoFocus = false, c
   const goToResults = () => {
     if (text.length < MIN_CHARS) return;
     setOpen(false);
+    inputRef.current?.blur(); // closes the keyboard on phones, so the results can be seen
     navigate(`/search?q=${encodeURIComponent(text)}`);
   };
 
@@ -108,6 +110,7 @@ export function SearchBar({ size = 'md', initialQuery = '', autoFocus = false, c
             className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-slate-400 ${large ? 'left-5 h-6 w-6' : 'left-3.5 h-5 w-5'}`}
           />
           <input
+            ref={inputRef}
             id={`${listId}-input`}
             type="search"
             value={query}
@@ -128,14 +131,15 @@ export function SearchBar({ size = 'md', initialQuery = '', autoFocus = false, c
             className={
               large
                 ? 'w-full rounded-2xl border border-slate-200 bg-white py-4 pr-32 pl-14 text-base shadow-xl shadow-brand-900/5 transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none sm:text-lg dark:border-slate-700 dark:bg-slate-900'
-                : 'input pl-11'
+                : 'input pr-24 pl-11'
             }
           />
-          {large && (
-            <button type="submit" className="btn-primary absolute top-1/2 right-2 -translate-y-1/2 px-5 py-3">
-              Compare
-            </button>
-          )}
+          <button
+            type="submit"
+            className={`btn-primary absolute top-1/2 -translate-y-1/2 ${large ? 'right-2 px-5 py-3' : 'right-1 rounded-lg px-3 py-1.5 text-sm'}`}
+          >
+            Compare
+          </button>
         </div>
       </form>
 

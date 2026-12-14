@@ -20,7 +20,10 @@ async function request(path, { method = 'GET', body, signal } = {}) {
     throw new Error(SERVER_DOWN_MESSAGE);
   }
 
-  const data = await res.json().catch(() => null);
+  const data = await res.json().catch((err) => {
+    if (err.name === 'AbortError') throw err; // cancelled while the answer was still arriving
+    return null; // the answer was not JSON
+  });
 
   if (!res.ok) {
     // Our API sends { error: { message } }. When the API is not running there is no JSON at all.

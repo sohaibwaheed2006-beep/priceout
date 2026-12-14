@@ -22,8 +22,9 @@ export default function ItemPage() {
   const { data, loading, error, retry } = useFetch((signal) => api.getItem(id, { signal }), [id]);
   useDocumentTitle(data?.item.title);
 
-  // While loading, or when it failed, show that instead of the page
-  if (loading && !data) return <PageSkeleton />;
+  // While loading (the first product, or another one after it), or when it failed,
+  // show that instead of the page
+  if (loading && data?.item.id !== id) return <PageSkeleton />;
   if (error) {
     return (
       <div className="container-page py-16">

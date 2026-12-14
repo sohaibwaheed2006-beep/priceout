@@ -1,13 +1,13 @@
 // Every API endpoint and the controller function that answers it.
 // All paths here start with /api (set in app.js).
 import { Router } from 'express';
-import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
 import { describe, search, suggest } from '../controllers/searchController.js';
 import { getAdvice, getDeals, getItem, getStores } from '../controllers/itemController.js';
 import { nearby } from '../controllers/nearbyController.js';
 import { priceCheck } from '../controllers/priceCheckController.js';
 import { aiEnabled } from '../services/gemini.js';
+import { Listing } from '../models/Listing.js';
 
 const router = Router();
 
@@ -24,10 +24,19 @@ const aiLimiter = rateLimit({
 });
 
 // Is the API, the database and the AI working?
-router.get('/health', (req, res) => {
+router.get('/health', async (req, res) => {
+  // Test the database with one small real query. Mongoose's own status flag can wrongly
+  // say "disconnected" for a moment after Vercel wakes the API up from a pause.
+  let dbWorks = true;
+  try {
+    await Listing.findOne().select('_id').lean();
+  } catch {
+    dbWorks = false;
+  }
+
   res.json({
     status: 'ok',
-    db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    db: dbWorks ? 'connected' : 'disconnected',
     ai: aiEnabled() ? 'enabled' : 'disabled',
   });
 });
