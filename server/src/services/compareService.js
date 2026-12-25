@@ -21,7 +21,7 @@ const RECENT_DAYS = 14;
 async function findListingOr404(id) {
   if (!isObjectId(id)) throw new ApiError(400, 'Invalid item id');
   const listing = await Listing.findById(id).lean();
-  if (!listing) throw new ApiError(404, 'Item not found');
+  if (!listing || listing.hidden) throw new ApiError(404, 'Item not found');
   return listing;
 }
 
@@ -35,7 +35,12 @@ async function findMatches(listing) {
   if (!words) return { same: [], similar: [] };
 
   const candidates = await Listing.find(
-    { $text: { $search: words }, _id: { $ne: listing._id }, lastSeen: { $gte: daysAgo(RECENT_DAYS) } },
+    {
+      $text: { $search: words },
+      _id: { $ne: listing._id },
+      lastSeen: { $gte: daysAgo(RECENT_DAYS) },
+      hidden: { $ne: true }, // not the products a manager has hidden
+    },
     { score: { $meta: 'textScore' } }
   )
     .sort({ score: { $meta: 'textScore' } })

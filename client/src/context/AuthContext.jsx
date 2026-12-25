@@ -7,13 +7,17 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [demoAccounts, setDemoAccounts] = useState(false); // does the login page show the demo accounts?
   const [ready, setReady] = useState(false); // false until the server has told us who we are
 
   // When the app starts, ask the server if the login cookie belongs to somebody
   useEffect(() => {
     api
       .me()
-      .then((data) => setUser(data.user))
+      .then((data) => {
+        setUser(data.user);
+        setDemoAccounts(data.demoAccounts);
+      })
       .catch(() => setUser(null)) // server not reachable: continue as a visitor
       .finally(() => setReady(true));
   }, []);
@@ -34,10 +38,11 @@ export function AuthProvider({ children }) {
     setUser(null);
   }
 
-  return <AuthContext.Provider value={{ user, ready, login, signup, logout }}>{children}</AuthContext.Provider>;
+  const value = { user, ready, demoAccounts, login, signup, logout };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-/** Use in any component: const { user, ready, login, signup, logout } = useAuth(); */
+/** Use in any component: const { user, ready, login, logout } = useAuth(); */
 export function useAuth() {
   return useContext(AuthContext);
 }

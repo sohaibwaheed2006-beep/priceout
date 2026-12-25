@@ -58,7 +58,7 @@ export default function HistoryPage() {
           <EmptyState
             icon="🔒"
             title="Log in to see your history"
-            message="You can use the whole website without an account. Your history is only saved when you are logged in."
+            message="Without logging in you can only search and view. Your history is saved when you are logged in."
             action={
               <Link to="/login" state={{ from: '/history' }} className="btn-primary">
                 Log in

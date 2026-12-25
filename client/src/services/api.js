@@ -69,10 +69,19 @@ export const api = {
   me: () => request('/auth/me'),
   signup: (details) => request('/auth/signup', { method: 'POST', body: details }),
   login: (details) => request('/auth/login', { method: 'POST', body: details }),
+  demoAccount: (role) => request('/auth/demo', { method: 'POST', body: { role } }),
   logout: () => request('/auth/logout', { method: 'POST' }),
 
   // History of the logged-in user
   history: ({ signal } = {}) => request('/history', { signal }),
   deleteHistory: (id) => request(`/history/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   clearHistory: () => request('/history', { method: 'DELETE' }),
+
+  // Dashboard: statistics and products (manager), users (admin)
+  manageStats: ({ signal } = {}) => request('/manage/stats', { signal }),
+  manageProducts: (q, { signal } = {}) => request(`/manage/products?${queryString({ q })}`, { signal }),
+  setProductHidden: (id, hidden) => request(`/manage/products/${id}`, { method: 'PATCH', body: { hidden } }),
+  manageUsers: ({ signal } = {}) => request('/manage/users', { signal }),
+  setUserRole: (id, role) => request(`/manage/users/${id}`, { method: 'PATCH', body: { role } }),
+  deleteUser: (id) => request(`/manage/users/${id}`, { method: 'DELETE' }),
 };

@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar.jsx';
+import { VisitorNotice } from './components/VisitorNotice.jsx';
 import { Footer } from './components/Footer.jsx';
 import HomePage from './pages/HomePage.jsx';
 import SearchPage from './pages/SearchPage.jsx';
@@ -10,6 +11,7 @@ import NearbyPage from './pages/NearbyPage.jsx';
 import PriceCheckPage from './pages/PriceCheckPage.jsx';
 import AuthPage from './pages/AuthPage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
+import DashboardPage from './pages/DashboardPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 export default function App() {
@@ -29,6 +31,7 @@ export default function App() {
         Skip to content
       </a>
       <Navbar />
+      <VisitorNotice />
       <main id="main" className="flex-1">
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -40,6 +43,7 @@ export default function App() {
           <Route path="/login" element={<AuthPage key="login" mode="login" />} />
           <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
           <Route path="/history" element={<HistoryPage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

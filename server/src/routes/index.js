@@ -6,9 +6,10 @@ import { describe, search, suggest } from '../controllers/searchController.js';
 import { getAdvice, getDeals, getItem, getStores } from '../controllers/itemController.js';
 import { nearby } from '../controllers/nearbyController.js';
 import { priceCheck } from '../controllers/priceCheckController.js';
-import { login, logout, me, signup } from '../controllers/authController.js';
+import { demoAccount, login, logout, me, signup } from '../controllers/authController.js';
 import { getHistory, removeAllHistory, removeHistoryEntry } from '../controllers/historyController.js';
-import { loadUser, requireUser } from '../middleware/auth.js';
+import { products, removeUser, stats, updateProduct, updateUser, users } from '../controllers/manageController.js';
+import { loadUser, requireRole, requireUser } from '../middleware/auth.js';
 import { aiEnabled } from '../services/gemini.js';
 import { Listing } from '../models/Listing.js';
 
@@ -54,6 +55,7 @@ router.get('/health', async (req, res) => {
 // Accounts (optional: everything below except the history also works without logging in)
 router.post('/auth/signup', loginLimiter, signup);
 router.post('/auth/login', loginLimiter, login);
+router.post('/auth/demo', loginLimiter, demoAccount); // email and password of a demo account
 router.post('/auth/logout', logout);
 router.get('/auth/me', loadUser, me); // who is logged in?
 
@@ -61,6 +63,14 @@ router.get('/auth/me', loadUser, me); // who is logged in?
 router.get('/history', loadUser, requireUser, getHistory);
 router.delete('/history', loadUser, requireUser, removeAllHistory);
 router.delete('/history/:id', loadUser, requireUser, removeHistoryEntry);
+
+// Dashboard. requireRole stops everybody whose role is too low.
+router.get('/manage/stats', loadUser, requireRole('manager'), stats);
+router.get('/manage/products', loadUser, requireRole('manager'), products);
+router.patch('/manage/products/:id', loadUser, requireRole('manager'), updateProduct);
+router.get('/manage/users', loadUser, requireRole('admin'), users);
+router.patch('/manage/users/:id', loadUser, requireRole('admin'), updateUser);
+router.delete('/manage/users/:id', loadUser, requireRole('admin'), removeUser);
 
 // Searching. loadUser finds out if somebody is logged in, so the search can be added to their history.
 router.get('/search', storeLimiter, loadUser, search); // live search across all stores

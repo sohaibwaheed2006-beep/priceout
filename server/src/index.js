@@ -4,6 +4,7 @@ import { connectDB } from './config/db.js';
 import { createApp } from './app.js';
 
 async function start() {
+  if (!config.jwtSecret) console.warn('[api] JWT_SECRET is missing in server/.env, so logging in will not work');
   await connectDB();
 
   const app = createApp();

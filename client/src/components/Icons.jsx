@@ -101,6 +101,35 @@ export const UserIcon = (p) => (
     <path d="M4 21a8 8 0 0 1 16 0" />
   </Icon>
 );
+export const MailIcon = (p) => (
+  <Icon {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </Icon>
+);
+export const LockIcon = (p) => (
+  <Icon {...p}>
+    <rect x="4" y="11" width="16" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </Icon>
+);
+export const EyeIcon = (p) => (
+  <Icon {...p}>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+);
+export const EyeOffIcon = (p) => (
+  <Icon {...p}>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM4 20 20 4" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+);
+export const DashboardIcon = (p) => (
+  <Icon {...p}>
+    <path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z" />
+  </Icon>
+);
 export const RefreshIcon = (p) => (
   <Icon {...p}>
     <path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" />

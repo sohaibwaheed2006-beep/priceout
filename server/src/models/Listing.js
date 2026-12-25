@@ -13,6 +13,7 @@ const listingSchema = new mongoose.Schema(
     inStock: { type: Boolean, default: true },
     category: { type: String, default: null },
     lastSeen: { type: Date, default: Date.now }, // when the scraper last saw this price
+    hidden: { type: Boolean, default: false }, // true = a manager hid this wrong product from the website
     aiAdvice: { text: String, generatedAt: Date, basis: String }, // saved Gemini advice (to avoid asking again)
   },
   { timestamps: true } // adds createdAt and updatedAt

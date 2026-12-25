@@ -13,6 +13,12 @@ export const config = {
   // Websites allowed to call the API (CORS). Several can be given, separated by commas.
   clientOrigins: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((origin) => origin.trim()),
 
+  // Secret key that signs the login tokens (JWT). Without it nobody can log in.
+  jwtSecret: process.env.JWT_SECRET || '',
+
+  // true = the login page shows demo accounts (one per role) that anybody can log in to
+  demoAccounts: process.env.DEMO_ACCOUNTS === 'true',
+
   // Gemini AI key and model. Without a key the app uses simple rule-based answers.
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash',

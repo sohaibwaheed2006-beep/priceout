@@ -53,6 +53,7 @@ export async function getDeals(req, res) {
   // In stock, seen in the last 3 days, and the "was" price is higher than the price
   const filter = {
     inStock: true,
+    hidden: { $ne: true }, // not the products a manager has hidden
     lastSeen: { $gte: daysAgo(3) },
     originalPrice: { $gt: 0 },
     $expr: { $gt: ['$originalPrice', '$price'] }, // compares two fields of the same document

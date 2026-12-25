@@ -20,7 +20,8 @@ Built only with **HTML, CSS, JavaScript, Tailwind CSS, React, Node.js (Express) 
 | **Out of stock → alternative** | If the item is out of stock, the page shows the cheapest store that has it and lists the address of its nearest branch. |
 | **Nearby shops** | Real shops from OpenStreetMap, stored in MongoDB with a `2dsphere` index and listed nearest first (`$geoNear`) with name, address, distance, phone and opening hours. |
 | **Sales near me** | Real discounts from store websites (last 3 days). Branches of chains with a sale today get a **SALE** badge. |
-| **Optional login** | Sign up and log in with an email and password to save a history of searches, opened products and price checks ("My history"). Everything else works without an account. There is no password reset. |
+| **Roles** | Every account is a **user**, **manager** or **admin**. A higher role can do everything the lower ones can, plus more on the dashboard (see *Login and roles*). |
+| **Login** | Sign up and log in with an email and password to save a history of searches, opened products and price checks ("My history"). The page has tabs for logging in and signing up, and a button to show the password. Visitors who are not logged in can search and view, and a notice tells them that nothing is saved. There is no password reset. |
 | **UX** | Light and dark mode, mobile-first layout, loading skeletons, empty and error states, and an accessible search combobox. |
 
 ---
@@ -76,8 +77,7 @@ The database is `pricescout` on the local MongoDB server (`mongodb://127.0.0.1:2
 | `searchcache` | Which listings a search returned, and when | `key` unique |
 | `shops` | Real shops from OpenStreetMap with address and location | `location` **2dsphere** |
 | `shopareas` | Which map areas were already downloaded, so each is downloaded at most once a week | `key` unique |
-| `users` | Accounts: name, email and password hash | `email` unique |
-| `sessions` | Who is logged in (hash of the cookie's token) | `tokenHash` unique, TTL on `expiresAt` |
+| `users` | Accounts: name, email, password hash and role | `email` unique |
 | `history` | What each user searched, opened and checked | `{user, type, key}` unique |
 
 ---
@@ -104,6 +104,35 @@ Gemini receives only these computed numbers and writes 2–3 sentences of advice
 
 ---
 
+## Login and roles
+
+**Login with JWT** (`utils/token.js`, `middleware/auth.js`):
+
+1. At login the server checks the password and makes a **JWT**: a text with the user's id and role, signed with the secret key `JWT_SECRET`.
+2. The browser keeps the token in an `httpOnly` cookie and sends it with every request.
+3. `loadUser` checks the signature and the expiry date (7 days). A changed token has a wrong signature and is refused.
+4. The current role is then read from the database, so a new role or a deleted account counts at once.
+
+**Roles** (`utils/roles.js`). `requireRole('manager')` in `routes/index.js` protects a route: visitors get 401, a role that is too low gets 403.
+
+| Can do | User | Manager | Admin |
+|---|---|---|---|
+| Search, check prices, see and delete own history | ✅ | ✅ | ✅ |
+| Dashboard: see statistics, hide or show wrong products | | ✅ | ✅ |
+| Dashboard: see all users, change roles, delete accounts | | | ✅ |
+
+Everybody who signs up is a normal user. Make the **first admin** from the terminal, after signing up on the website:
+
+```bash
+npm run set-role -- someone@example.com admin
+```
+
+**Demo accounts** (`services/demoService.js`): with `DEMO_ACCOUNTS=true`, the login page has a button for each role that fills in the email and password of its demo account. You then press *Log in*, and the normal login checks them. With the setting off, demo accounts cannot log in at all. Because anybody can use them, the demo admin sees real email addresses only as `a***@gmail.com` and can only change demo accounts. The demo manager and admin can hide products for everybody, so turn this on for the live website only while you need it.
+
+About `set-role`: it changes the database in `server/.env`. For the live website, open the `users` collection in MongoDB Atlas and set `role` to `admin` for your account.
+
+---
+
 ## Project structure
 
 ```
@@ -115,18 +144,18 @@ semester_project_web/
 │       │                           PriceCheckPanel, NearbyShops, DescribeDialog, StoreStatusBar, ...
 │       ├── context/                Theme (dark mode), Location (browser GPS), Auth (logged-in user)
 │       ├── hooks/                  useFetch (loading/error/abort), useDocumentTitle
-│       ├── pages/                  Home, Search, Item, Nearby, PriceCheck, Auth, History, NotFound
+│       ├── pages/                  Home, Search, Item, Nearby, PriceCheck, Auth, History, Dashboard, NotFound
 │       ├── services/api.js         every HTTP call in one place
-│       └── utils/                  PKR formatting, categories
+│       └── utils/                  PKR formatting, categories, roles
 └── server/
     ├── src/
     │   ├── scrapers/               robots.txt, polite fetch, parsers, 14 store adapters
-    │   ├── services/               search, compare, nearby shops, gemini, ai, sessions, history
+    │   ├── services/               search, compare, nearby shops, gemini, ai, history, manage (dashboard), demo accounts
     │   ├── controllers/  routes/   REST API
-    │   ├── middleware/             errorHandler, auth (who is logged in?)
-    │   ├── models/                 Listing, ListingPrice, SearchCache, Shop, ShopArea, User, Session, History
-    │   ├── utils/                  matching, priceRange, priceCheck, geo, validation, password
-    │   └── jobs/warm.js            fills the database with popular searches
+    │   ├── middleware/             errorHandler, auth (who is logged in, and which role?)
+    │   ├── models/                 Listing, ListingPrice, SearchCache, Shop, ShopArea, User, History
+    │   ├── utils/                  matching, priceRange, priceCheck, geo, validation, password, token (JWT), roles
+    │   └── jobs/                   warm.js (popular searches), setRole.js (first admin)
     └── tests/                      node:test unit tests
 ```
 
@@ -145,6 +174,7 @@ npm run install:all
 # 2. Configure the server
 copy server\.env.example server\.env      # macOS/Linux: cp server/.env.example server/.env
 #    then put your Gemini key in GEMINI_API_KEY (free key: https://aistudio.google.com/apikey)
+#    and a long random text in JWT_SECRET (needed for logging in)
 
 # 3. (Optional) Fill the database with real prices for popular searches (about 1 minute)
 npm run warm
@@ -156,7 +186,7 @@ npm run server
 npm run client
 ```
 
-Run the 35 unit tests with `npm test`. Allow location access in the browser to see shops near you. Without it, distances are measured from central Islamabad.
+Run the 39 unit tests with `npm test`. Allow location access in the browser to see shops near you. Without it, distances are measured from central Islamabad.
 
 ### Environment variables (`server/.env`)
 
@@ -165,11 +195,13 @@ Run the 35 unit tests with `npm test`. Allow location access in the browser to s
 | `PORT` | `5000` | API port |
 | `MONGO_URI` | `mongodb://127.0.0.1:27017/pricescout` | MongoDB connection |
 | `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed CORS origins |
+| `JWT_SECRET` | *(empty)* | Secret key that signs the login tokens. Without it nobody can log in; the rest still works. |
+| `DEMO_ACCOUNTS` | *(off)* | `true` shows the demo accounts on the login page |
 | `GEMINI_API_KEY` | *(empty)* | Turns on AI description search and price advice. Without it, rule-based fallbacks are used. |
 | `GEMINI_MODEL` | `gemini-3.5-flash` | Main model (falls back to lighter models if it is busy) |
 | `SEARCH_CACHE_HOURS` | `6` | How long a search result is reused |
 
-> **Keep `server/.env` private.** It holds your API key. Never commit it to git.
+> **Keep `server/.env` private.** It holds your API key and the JWT secret. Never commit it to git.
 
 ### Deploying on Vercel
 
@@ -177,7 +209,7 @@ The website and the API are deployed together as one Vercel project:
 
 - `vercel.json` installs both folders, builds the React site into `client/dist` and sends every `/api/...` request to `api/index.js`.
 - `api/index.js` connects to MongoDB once, then passes each request to the same Express app used locally.
-- The live site needs a cloud database. Connect **MongoDB Atlas** (free tier) in Vercel under *Storage*, or add `MONGO_URI` yourself. Then add `GEMINI_API_KEY` under *Settings → Environment Variables*.
+- The live site needs a cloud database. Connect **MongoDB Atlas** (free tier) in Vercel under *Storage*, or add `MONGO_URI` yourself. Then add `GEMINI_API_KEY` and `JWT_SECRET` (a new random text, not the one from your computer) under *Settings → Environment Variables*.
 
 ---
 
@@ -198,18 +230,26 @@ Base URL `http://localhost:5000/api`. Errors are returned as `{ "error": { "mess
 | GET | `/nearby?lat=&lng=&kind=&stores=&radius=` | Real shops with address and distance, nearest first |
 | POST | `/price-check` `{ listingId or query, price, lat, lng }` | Verdict, savings and cheaper options with their nearest branch address. `price` is from 1 to 10,000,000. `note` is set when PTA and non-PTA prices are mixed. |
 | POST | `/auth/signup` `{ name, email, password }` | Creates an account and logs in |
-| POST | `/auth/login` `{ email, password }` | Logs in (sets the session cookie) |
-| POST | `/auth/logout` | Ends the session |
-| GET | `/auth/me` | The logged-in user, or `null` for a visitor |
+| POST | `/auth/login` `{ email, password }` | Logs in (puts the JWT in a cookie) |
+| POST | `/auth/demo` `{ role }` | Email and password of the demo account of a role, for filling in the form (only with `DEMO_ACCOUNTS=true`) |
+| POST | `/auth/logout` | Logs out (removes the cookie) |
+| GET | `/auth/me` | The logged-in user (`null` for a visitor), and if demo accounts are on |
 | GET | `/history` | The newest 50 history entries of the logged-in user |
 | DELETE | `/history` or `/history/:id` | Clears the history, or removes one entry |
+| GET | `/manage/stats` | **Manager:** number of products, prices and users |
+| GET | `/manage/products?q=` | **Manager:** saved products by title (without `q`: the hidden ones) |
+| PATCH | `/manage/products/:id` `{ hidden }` | **Manager:** hides a wrong product, or shows it again |
+| GET | `/manage/users` | **Admin:** all accounts |
+| PATCH | `/manage/users/:id` `{ role }` | **Admin:** changes a role (not your own) |
+| DELETE | `/manage/users/:id` | **Admin:** deletes an account and its history (not your own) |
 
 **Security:**
 - every parameter is validated
 - JSON bodies are limited to 20 KB
 - rate limits: 600 requests per 15 minutes overall, with tighter limits for store searches, AI calls and logging in
 - passwords are saved only as salted scrypt hashes (Node's built-in `crypto`)
-- login uses a random token in an `httpOnly`, `sameSite` cookie (https only on the live site); MongoDB keeps only its hash, for 30 days
+- login uses a signed JWT (HS256, 7 days) in an `httpOnly`, `sameSite` cookie (https only on the live site)
+- every dashboard route checks the role on the server
 - every history query includes the user's id, so people only see their own history
 - CORS is restricted to the allowed origins
 - the error handler never leaks stack traces
@@ -223,5 +263,6 @@ Base URL `http://localhost:5000/api`. Errors are returned as `{ "error": { "mess
 - Shop names and addresses come from OpenStreetMap volunteers, so some shops in Pakistan may be missing, and some addresses are written in Urdu.
 - Distances are measured in a straight line from your location.
 - A forgotten password cannot be reset, and email addresses are not verified.
+- Logging out removes the token from the browser. The server keeps no list of tokens, so a copied token would work until it expires (at most 7 days).
 - The login cookie needs the website and the API on the same domain, as they are on Vercel and in development.
 - On Vercel, the first visit after a quiet period is slower because the API has to start again. Each running copy of the API counts its own rate limits and 2-second gaps.

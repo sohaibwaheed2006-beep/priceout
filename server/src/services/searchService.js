@@ -89,7 +89,9 @@ export async function saveItems(items, category) {
 
 // The answer sent to the website for a search
 function buildResult({ query, category, listings, statuses, fetchedAt, source }) {
-  const results = listings.map(toListingCard).sort(byStockThenPrice);
+  // Products that a manager has hidden are left out
+  const visible = listings.filter((listing) => !listing.hidden);
+  const results = visible.map(toListingCard).sort(byStockThenPrice);
   const inStockPrices = results.filter((r) => r.inStock).map((r) => r.price);
   return {
     query,
@@ -154,6 +156,7 @@ export async function suggestFromSaved(rawQuery, limit = 6) {
 
   // Every word must appear somewhere in the title (case-insensitive)
   const conditions = words.map((word) => ({ title: new RegExp(escapeRegex(word), 'i') }));
+  conditions.push({ hidden: { $ne: true } }); // not the products a manager has hidden
   const listings = await Listing.find({ $and: conditions }).sort({ lastSeen: -1 }).limit(limit).lean();
   return listings.map(toListingCard);
 }

@@ -1,9 +1,15 @@
-// Unit tests for accounts: password hashing, input checks and reading the login cookie.
+// Unit tests for accounts: password hashing, input checks, login tokens (JWT) and roles.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hashPassword, isPasswordCorrect } from '../src/utils/password.js';
 import { requireEmail, requirePassword } from '../src/utils/validate.js';
-import { readSessionToken } from '../src/middleware/auth.js';
+import jwt from 'jsonwebtoken';
+import { getTokenFromCookie, requireRole } from '../src/middleware/auth.js';
+import { config } from '../src/config/env.js';
+import { hasRole } from '../src/utils/roles.js';
+import { createToken, readToken } from '../src/utils/token.js';
+
+config.jwtSecret = 'secret-only-for-these-tests';
 
 test('a password is saved as a hash and only the right password matches', async () => {
   const saved = await hashPassword('lawn-suit-2026');
@@ -32,7 +38,40 @@ test('passwords need 8 to 100 characters and must be text', () => {
 
 test('finds our token among the other cookies', () => {
   const request = (cookie) => ({ headers: { cookie } });
-  assert.equal(readSessionToken(request('theme=dark; pricescout_session=abc123; x=1')), 'abc123');
-  assert.equal(readSessionToken(request('theme=dark')), null);
-  assert.equal(readSessionToken(request(undefined)), null);
+  assert.equal(getTokenFromCookie(request('theme=dark; pricescout_token=abc123; x=1')), 'abc123');
+  assert.equal(getTokenFromCookie(request('theme=dark')), null);
+  assert.equal(getTokenFromCookie(request(undefined)), null);
+});
+
+test('a login token gives back the id and role of the user', () => {
+  const payload = readToken(createToken({ _id: 'abc', role: 'manager' }));
+  assert.equal(payload.id, 'abc');
+  assert.equal(payload.role, 'manager');
+});
+
+test('changed, unsigned, expired and foreign tokens are refused', () => {
+  const [header, , signature] = createToken({ _id: 'abc', role: 'user' }).split('.');
+  const adminPayload = Buffer.from(JSON.stringify({ id: 'abc', role: 'admin' })).toString('base64url');
+  assert.equal(readToken(`${header}.${adminPayload}.${signature}`), null);
+  assert.equal(readToken(jwt.sign({ id: 'abc' }, null, { algorithm: 'none' })), null);
+  assert.equal(readToken(jwt.sign({ id: 'abc' }, config.jwtSecret, { expiresIn: -1 })), null);
+  assert.equal(readToken(jwt.sign({ id: 'abc' }, 'another-secret')), null);
+  assert.equal(readToken('not a token'), null);
+});
+
+test('a higher role includes the lower roles, but not the other way around', () => {
+  assert.equal(hasRole('admin', 'manager'), true);
+  assert.equal(hasRole('manager', 'manager'), true);
+  assert.equal(hasRole('user', 'manager'), false);
+  assert.equal(hasRole('manager', 'admin'), false);
+  assert.equal(hasRole(undefined, 'user'), false);
+});
+
+test('requireRole answers 401 to visitors and 403 when the role is too low', () => {
+  const onlyAdmins = requireRole('admin');
+  assert.throws(() => onlyAdmins({ user: null }), { status: 401 });
+  assert.throws(() => onlyAdmins({ user: { role: 'manager' } }), { status: 403 });
+  let passed = false;
+  onlyAdmins({ user: { role: 'admin' } }, null, () => (passed = true));
+  assert.equal(passed, true);
 });

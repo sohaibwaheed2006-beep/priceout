@@ -1,9 +1,11 @@
-// The top bar: logo, search box, links to "Nearby shops" and "Check price", the account link
+// The top bar: logo, search box, links to "Nearby shops" and "Check price", the dashboard link
+// (only for managers and admins), the account link
 // ("Log in", or the user's name) and the dark mode button.
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
-import { LogoMark, MapPinIcon, MoonIcon, SunIcon, TagIcon, UserIcon } from './Icons.jsx';
+import { hasRole } from '../utils/roles.js';
+import { DashboardIcon, LogoMark, MapPinIcon, MoonIcon, SunIcon, TagIcon, UserIcon } from './Icons.jsx';
 import { SearchBar } from './SearchBar.jsx';
 
 // NavLink tells us if its page is open, so the current page's link is highlighted
@@ -42,6 +44,12 @@ export function Navbar() {
             <TagIcon className="h-5 w-5" />
             <span className="hidden md:inline">Check price</span>
           </NavLink>
+          {user && hasRole(user.role, 'manager') && (
+            <NavLink to="/dashboard" className={navClass} aria-label="Dashboard">
+              <DashboardIcon className="h-5 w-5" />
+              <span className="hidden md:inline">Dashboard</span>
+            </NavLink>
+          )}
           {/* Invisible until we know if somebody is logged in, so the text does not jump */}
           {user ? (
             <NavLink to="/history" className={navClass} aria-label={`${user.name}: my history`} title="My history">
