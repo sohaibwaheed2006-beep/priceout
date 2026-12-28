@@ -17,6 +17,11 @@ export function formatRelativeTime(date) {
   return `${Math.round(hours / 24)} d ago`;
 }
 
+/** A date -> "25 Dec 2026" */
+export function formatDate(date) {
+  return new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 /** 0.45 -> "450 m", 3.2 -> "3.2 km" */
 export function formatDistance(km) {
   return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;

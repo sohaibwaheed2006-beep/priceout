@@ -4,6 +4,8 @@ import { getListingDetails } from '../services/compareService.js';
 import { explainPrice } from '../services/aiService.js';
 import { toListingCard } from '../services/searchService.js';
 import { saveHistory } from '../services/historyService.js';
+import { hasOpenReport } from '../services/reportService.js';
+import { isOnWishlist } from '../services/wishlistService.js';
 import { CATEGORIES, STORES } from '../scrapers/stores.js';
 import { ApiError, parseIntParam } from '../utils/validate.js';
 import { daysAgo } from '../utils/dates.js';
@@ -16,7 +18,11 @@ export async function getItem(req, res) {
   const details = await getListingDetails(req.params.id);
   const { id, title, storeName, price } = details.item;
   await saveHistory(req.user, { type: 'product', key: id, listing: id, title, storeName, price });
-  res.json(details);
+
+  // For the "Save" and "Report" buttons: did this user already press them?
+  const onWishlist = req.user ? await isOnWishlist(req.user, id) : false;
+  const reported = req.user ? await hasOpenReport(req.user, id) : false;
+  res.json({ ...details, onWishlist, reported });
 }
 
 // GET /api/items/:id/advice   (a separate request, because the AI is slower than the rest of the page)

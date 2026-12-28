@@ -7,6 +7,7 @@ import { api } from '../services/api.js';
 import { getCategory } from '../utils/categories.js';
 import { formatPrice, formatRelativeTime } from '../utils/format.js';
 import { ProductImage } from '../components/ProductImage.jsx';
+import { ItemActions } from '../components/ItemActions.jsx';
 import { ListingCard } from '../components/ListingCard.jsx';
 import { PageSkeleton } from '../components/Skeleton.jsx';
 import { EmptyState, ErrorState } from '../components/StateMessages.jsx';
@@ -41,7 +42,7 @@ export default function ItemPage() {
     );
   }
 
-  const { item, offers, bestDeal, alternative, similar, range, similarRange } = data;
+  const { item, offers, bestDeal, alternative, similar, range, similarRange, onWishlist, reported } = data;
   const category = getCategory(item.category);
   // Stores that have it in stock: their nearest branches are listed under "Buy it in person"
   const storeIds = [...new Set(offers.filter((o) => o.inStock).map((o) => o.store))];
@@ -78,9 +79,13 @@ export default function ItemPage() {
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-400">Price checked {formatRelativeTime(item.lastSeen)}</p>
-          <a href={item.url} target="_blank" rel="noopener noreferrer" className="btn-primary mt-4">
-            Open on {item.storeName} <ExternalLinkIcon className="h-4 w-4" />
-          </a>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <a href={item.url} target="_blank" rel="noopener noreferrer" className="btn-primary">
+              Open on {item.storeName} <ExternalLinkIcon className="h-4 w-4" />
+            </a>
+            {/* key: another product starts with its own "saved" and "reported" state */}
+            <ItemActions key={item.id} item={item} onWishlist={onWishlist} reported={reported} />
+          </div>
         </div>
       </section>
 

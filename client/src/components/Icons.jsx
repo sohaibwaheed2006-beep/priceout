@@ -101,6 +101,12 @@ export const UserIcon = (p) => (
     <path d="M4 21a8 8 0 0 1 16 0" />
   </Icon>
 );
+export const UsersIcon = (p) => (
+  <Icon {...p}>
+    <circle cx="9" cy="8" r="4" />
+    <path d="M2 21a7 7 0 0 1 14 0M16 4.3a4 4 0 0 1 0 7.4M18.5 14.6A7 7 0 0 1 22 21" />
+  </Icon>
+);
 export const MailIcon = (p) => (
   <Icon {...p}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -128,6 +134,16 @@ export const EyeOffIcon = (p) => (
 export const DashboardIcon = (p) => (
   <Icon {...p}>
     <path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z" />
+  </Icon>
+);
+export const HeartIcon = (p) => (
+  <Icon {...p}>
+    <path d="M12 20.5 4.3 12.9a5 5 0 0 1 7.1-7.1l.6.6.6-.6a5 5 0 0 1 7.1 7.1z" />
+  </Icon>
+);
+export const FlagIcon = (p) => (
+  <Icon {...p}>
+    <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
   </Icon>
 );
 export const RefreshIcon = (p) => (

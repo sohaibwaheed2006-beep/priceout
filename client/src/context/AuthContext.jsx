@@ -33,12 +33,27 @@ export function AuthProvider({ children }) {
     setUser(data.user);
   }
 
+  async function changePassword(details) {
+    const data = await api.changePassword(details);
+    setUser(data.user);
+  }
+
+  async function updateName(name) {
+    const data = await api.updateName(name);
+    setUser(data.user);
+  }
+
+  async function deleteAccount(password) {
+    await api.deleteAccount(password);
+    setUser(null);
+  }
+
   async function logout() {
     await api.logout();
     setUser(null);
   }
 
-  const value = { user, ready, demoAccounts, login, signup, logout };
+  const value = { user, ready, demoAccounts, login, signup, changePassword, updateName, deleteAccount, logout };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

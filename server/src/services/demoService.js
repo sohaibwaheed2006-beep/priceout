@@ -16,7 +16,10 @@ export async function prepareDemoAccount(role) {
   const account = (await User.findOne({ email, demo: true })) || new User({ email, demo: true });
   account.name = DEMO_NAMES[role];
   account.role = role; // in case the demo admin changed it
-  account.passwordHash = await hashPassword(DEMO_PASSWORD);
+  account.passwordHash = await hashPassword(DEMO_PASSWORD); // in case somebody changed the password
+  account.passwordChangedAt = null;
+  // The demo admin must always work, because it is the one who can unblock the other demo accounts
+  if (role === 'admin') account.blocked = false;
   await account.save();
 
   return { email, password: DEMO_PASSWORD };

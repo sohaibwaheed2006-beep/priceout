@@ -9,6 +9,8 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true }, // always saved in small letters
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ROLES, default: 'user' }, // every new account starts as a normal user
+    passwordChangedAt: { type: Date, default: null }, // empty = the password is still the first one
+    blocked: { type: Boolean, default: false }, // true = an admin blocked this account, so it cannot log in
     demo: { type: Boolean, default: false }, // true = one of our demo accounts (see services/demoService.js)
   },
   { timestamps: true } // adds createdAt and updatedAt

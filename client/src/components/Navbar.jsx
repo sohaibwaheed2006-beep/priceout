@@ -12,6 +12,9 @@ import { SearchBar } from './SearchBar.jsx';
 const navClass = ({ isActive }) =>
   `btn-ghost px-3 ${isActive ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white' : ''}`;
 
+// The account pages. The link with the user's name is highlighted on all of them.
+const ACCOUNT_PAGES = ['/profile', '/history', '/wishlist'];
+
 export function Navbar() {
   const { theme, toggleTheme } = useTheme();
   const { user, ready } = useAuth();
@@ -52,7 +55,12 @@ export function Navbar() {
           )}
           {/* Invisible until we know if somebody is logged in, so the text does not jump */}
           {user ? (
-            <NavLink to="/history" className={navClass} aria-label={`${user.name}: my history`} title="My history">
+            <NavLink
+              to="/profile"
+              className={navClass({ isActive: ACCOUNT_PAGES.includes(pathname) })}
+              aria-label={`${user.name}: my profile`}
+              title="My profile"
+            >
               <UserIcon className="h-5 w-5" />
               <span className="hidden max-w-36 truncate md:inline">{user.name}</span>
             </NavLink>

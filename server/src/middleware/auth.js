@@ -2,7 +2,7 @@
 import { config } from '../config/env.js';
 import { User } from '../models/User.js';
 import { hasRole } from '../utils/roles.js';
-import { readToken } from '../utils/token.js';
+import { isTokenOutdated, readToken } from '../utils/token.js';
 import { ApiError } from '../utils/validate.js';
 
 export const TOKEN_COOKIE = 'pricescout_token';
@@ -24,9 +24,12 @@ export async function loadUser(req, res, next) {
   const payload = token ? readToken(token) : null; // checks the JWT signature
   if (payload) {
     // The role is read from the database, not from the token. So when an admin changes a role
-    // or deletes an account, it works at once and not only after the old token expires.
-    req.user = await User.findById(payload.id).select('name email role demo');
-    if (req.user?.demo && !config.demoAccounts) req.user = null; // demo accounts were turned off
+    // or blocks or deletes an account, it works at once and not only after the old token expires.
+    const user = await User.findById(payload.id).select(
+      'name email role demo blocked createdAt passwordChangedAt'
+    );
+    const demoIsOff = user?.demo && !config.demoAccounts;
+    if (user && !user.blocked && !demoIsOff && !isTokenOutdated(payload, user)) req.user = user;
   }
   next();
 }

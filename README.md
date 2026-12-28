@@ -21,7 +21,11 @@ Built only with **HTML, CSS, JavaScript, Tailwind CSS, React, Node.js (Express) 
 | **Nearby shops** | Real shops from OpenStreetMap, stored in MongoDB with a `2dsphere` index and listed nearest first (`$geoNear`) with name, address, distance, phone and opening hours. |
 | **Sales near me** | Real discounts from store websites (last 3 days). Branches of chains with a sale today get a **SALE** badge. |
 | **Roles** | Every account is a **user**, **manager** or **admin**. A higher role can do everything the lower ones can, plus more on the dashboard (see *Login and roles*). |
-| **Login** | Sign up and log in with an email and password to save a history of searches, opened products and price checks ("My history"). The page has tabs for logging in and signing up, and a button to show the password. Visitors who are not logged in can search and view, and a notice tells them that nothing is saved. There is no password reset. |
+| **Dashboard** | The menu has a **Manager** section (*Overview*: numbers and products of each store, *Products*: search, filter, hide or show products, *Reports*: what users reported) and an **Admin** section (*Users*: make accounts, change roles, block, unblock and delete, *Activity log*: who changed what). Managers only get the first section. |
+| **Login** | Sign up and log in with an email and password to save a history of searches, opened products and price checks ("My history"). The page has tabs for logging in and signing up, a second email field that finds typing mistakes when signing up, and a button to show the password. Visitors who are not logged in can search and view, and a notice tells them that nothing is saved. There is no password reset. |
+| **Profile** | Every role can see its account details (name, email, role, date joined) and change its name and password. Changing the password logs out all other browsers. Everybody can also delete their own account with everything saved in it (the last admin cannot). |
+| **Wishlist** | Logged-in users save products and see if they became cheaper or more expensive since then. A price is updated when somebody searches for the product again. |
+| **Reports** | Logged-in users report a wrong price or product. Managers see the reports and hide the product, or reject the report. |
 | **UX** | Light and dark mode, mobile-first layout, loading skeletons, empty and error states, and an accessible search combobox. |
 
 ---
@@ -77,8 +81,11 @@ The database is `pricescout` on the local MongoDB server (`mongodb://127.0.0.1:2
 | `searchcache` | Which listings a search returned, and when | `key` unique |
 | `shops` | Real shops from OpenStreetMap with address and location | `location` **2dsphere** |
 | `shopareas` | Which map areas were already downloaded, so each is downloaded at most once a week | `key` unique |
-| `users` | Accounts: name, email, password hash and role | `email` unique |
+| `users` | Accounts: name, email, password hash, role, if it is blocked, and when the password was changed | `email` unique |
 | `history` | What each user searched, opened and checked | `{user, type, key}` unique |
+| `wishlist` | Products a user saved, with the price on that day | `{user, listing}` unique |
+| `reports` | Wrong products that users reported, and what the manager decided | `{status, date}` |
+| `activities` | What managers and admins changed on the dashboard | `date` (MongoDB deletes entries after 90 days) |
 
 ---
 
@@ -118,8 +125,13 @@ Gemini receives only these computed numbers and writes 2–3 sentences of advice
 | Can do | User | Manager | Admin |
 |---|---|---|---|
 | Search, check prices, see and delete own history | ✅ | ✅ | ✅ |
-| Dashboard: see statistics, hide or show wrong products | | ✅ | ✅ |
-| Dashboard: see all users, change roles, delete accounts | | | ✅ |
+| Wishlist, report a wrong product, edit own name and password, delete own account | ✅ | ✅ | ✅ |
+| Dashboard > Overview: products, prices and stores in numbers | | ✅ | ✅ |
+| Dashboard > Products: find products, hide wrong ones or show them again | | ✅ | ✅ |
+| Dashboard > Reports: hide a reported product or reject the report | | ✅ | ✅ |
+| Dashboard > Overview: number of users, managers and admins | | | ✅ |
+| Dashboard > Users: make accounts with a role, change roles, block, unblock and delete accounts | | | ✅ |
+| Dashboard > Activity log: see what managers and admins changed | | | ✅ |
 
 Everybody who signs up is a normal user. Make the **first admin** from the terminal, after signing up on the website:
 
@@ -127,7 +139,7 @@ Everybody who signs up is a normal user. Make the **first admin** from the termi
 npm run set-role -- someone@example.com admin
 ```
 
-**Demo accounts** (`services/demoService.js`): with `DEMO_ACCOUNTS=true`, the login page has a button for each role that fills in the email and password of its demo account. You then press *Log in*, and the normal login checks them. With the setting off, demo accounts cannot log in at all. Because anybody can use them, the demo admin sees real email addresses only as `a***@gmail.com` and can only change demo accounts. The demo manager and admin can hide products for everybody, so turn this on for the live website only while you need it.
+**Demo accounts** (`services/demoService.js`): with `DEMO_ACCOUNTS=true`, the login page has a button for each role that fills in the email and password of its demo account. You then press *Log in*, and the normal login checks them. With the setting off, demo accounts cannot log in at all. Because anybody can use them, the demo admin sees real email addresses only as `a***@gmail.com`, can only change demo accounts, and the accounts it makes are demo accounts too. The demo manager does not see the names of real people who sent a report. A blocked demo account stays blocked until the demo admin unblocks it. The demo manager and admin can hide products for everybody, so turn this on for the live website only while you need it.
 
 About `set-role`: it changes the database in `server/.env`. For the live website, open the `users` collection in MongoDB Atlas and set `role` to `admin` for your account.
 
@@ -143,17 +155,18 @@ semester_project_web/
 │       ├── components/             SearchBar, ListingCard, CompareTable, PriceRangeCard, AdviceCard,
 │       │                           PriceCheckPanel, NearbyShops, DescribeDialog, StoreStatusBar, ...
 │       ├── context/                Theme (dark mode), Location (browser GPS), Auth (logged-in user)
-│       ├── hooks/                  useFetch (loading/error/abort), useDocumentTitle
-│       ├── pages/                  Home, Search, Item, Nearby, PriceCheck, Auth, History, Dashboard, NotFound
+│       ├── hooks/                  useFetch (loading/error/abort), useAction (dashboard changes), useDocumentTitle
+│       ├── pages/                  Home, Search, Item, Nearby, PriceCheck, Auth, Profile, History, Wishlist, NotFound, Dashboard (frame with the menu)
+│       ├── pages/dashboard/        Overview, Products, Reports (manager), Users, AddAccount, Activity (admin)
 │       ├── services/api.js         every HTTP call in one place
-│       └── utils/                  PKR formatting, categories, roles
+│       └── utils/                  PKR formatting, categories, roles, report reasons
 └── server/
     ├── src/
     │   ├── scrapers/               robots.txt, polite fetch, parsers, 14 store adapters
-    │   ├── services/               search, compare, nearby shops, gemini, ai, history, manage (dashboard), demo accounts
+    │   ├── services/               search, compare, nearby shops, gemini, ai, history, wishlist, reports, accounts, manage (dashboard), activity log, demo accounts
     │   ├── controllers/  routes/   REST API
     │   ├── middleware/             errorHandler, auth (who is logged in, and which role?)
-    │   ├── models/                 Listing, ListingPrice, SearchCache, Shop, ShopArea, User, History
+    │   ├── models/                 Listing, ListingPrice, SearchCache, Shop, ShopArea, User, History, WishlistItem, Report, Activity
     │   ├── utils/                  matching, priceRange, priceCheck, geo, validation, password, token (JWT), roles
     │   └── jobs/                   warm.js (popular searches), setRole.js (first admin)
     └── tests/                      node:test unit tests
@@ -186,7 +199,9 @@ npm run server
 npm run client
 ```
 
-Run the 39 unit tests with `npm test`. Allow location access in the browser to see shops near you. Without it, distances are measured from central Islamabad.
+`npm run server` does not notice code changes. While you write code, `npm run dev --prefix server` restarts the API after every saved file.
+
+Run the 44 unit tests with `npm test`. Allow location access in the browser to see shops near you. Without it, distances are measured from central Islamabad.
 
 ### Environment variables (`server/.env`)
 
@@ -223,7 +238,7 @@ Base URL `http://localhost:5000/api`. Errors are returned as `{ "error": { "mess
 | GET | `/search?q=&category=&refresh=1` | Live search across stores. Returns `results`, `range`, `statuses` (per store) and `source` (live, cache or stale). |
 | GET | `/suggest?q=` | Instant suggestions from saved listings |
 | POST | `/ai/describe` `{ text }` | Description → `{ query, category, maxPrice, minPrice }` |
-| GET | `/items/:id` | Item, offers at every store, best deal, alternative if out of stock, similar items, fair range |
+| GET | `/items/:id` | Item, offers at every store, best deal, alternative if out of stock, similar items, fair range. For a logged-in user also `onWishlist` and `reported`. |
 | GET | `/items/:id/advice` | AI advice text and tip (cached for 12 hours) |
 | GET | `/deals?category=&limit=` | Real current discounts |
 | GET | `/stores` | Stores and how many prices are saved for each |
@@ -232,21 +247,31 @@ Base URL `http://localhost:5000/api`. Errors are returned as `{ "error": { "mess
 | POST | `/auth/signup` `{ name, email, password }` | Creates an account and logs in |
 | POST | `/auth/login` `{ email, password }` | Logs in (puts the JWT in a cookie) |
 | POST | `/auth/demo` `{ role }` | Email and password of the demo account of a role, for filling in the form (only with `DEMO_ACCOUNTS=true`) |
+| POST | `/auth/password` `{ currentPassword, newPassword }` | Changes the password of the logged-in account and refuses all older tokens |
+| PATCH | `/auth/me` `{ name }` | Changes your own name |
+| POST | `/auth/delete` `{ password }` | Deletes your own account and everything saved in it |
 | POST | `/auth/logout` | Logs out (removes the cookie) |
 | GET | `/auth/me` | The logged-in user (`null` for a visitor), and if demo accounts are on |
 | GET | `/history` | The newest 50 history entries of the logged-in user |
 | DELETE | `/history` or `/history/:id` | Clears the history, or removes one entry |
-| GET | `/manage/stats` | **Manager:** number of products, prices and users |
-| GET | `/manage/products?q=` | **Manager:** saved products by title (without `q`: the hidden ones) |
+| GET | `/wishlist` | Saved products with today's price and `priceWhenSaved` |
+| PUT, DELETE | `/wishlist/:id` | Saves or removes a product |
+| POST | `/reports` `{ listingId, reason, comment }` | Reports a product. `reason`: price, details, unavailable or other. |
+| GET | `/manage/stats` | **Manager:** numbers of products and prices, and the products of each store. Admins also get the number of accounts per role. |
+| GET | `/manage/products?q=&status=&store=&page=` | **Manager:** saved products, 20 per page. `status`: all, visible, hidden or outofstock. |
 | PATCH | `/manage/products/:id` `{ hidden }` | **Manager:** hides a wrong product, or shows it again |
+| GET | `/manage/reports?status=` | **Manager:** reports that are open, accepted or rejected |
+| PATCH | `/manage/reports/:id` `{ status }` | **Manager:** `accepted` hides the product, `rejected` keeps it |
 | GET | `/manage/users` | **Admin:** all accounts |
-| PATCH | `/manage/users/:id` `{ role }` | **Admin:** changes a role (not your own) |
+| POST | `/manage/users` `{ name, email, password, role }` | **Admin:** makes an account |
+| PATCH | `/manage/users/:id` `{ role }` or `{ blocked }` | **Admin:** changes the role, or blocks or unblocks the account (not your own) |
 | DELETE | `/manage/users/:id` | **Admin:** deletes an account and its history (not your own) |
+| GET | `/manage/activity` | **Admin:** the last 50 changes by managers and admins |
 
 **Security:**
 - every parameter is validated
 - JSON bodies are limited to 20 KB
-- rate limits: 600 requests per 15 minutes overall, with tighter limits for store searches, AI calls and logging in
+- rate limits: 600 requests per 15 minutes overall, with tighter limits for store searches, AI calls, logging in and saving things
 - passwords are saved only as salted scrypt hashes (Node's built-in `crypto`)
 - login uses a signed JWT (HS256, 7 days) in an `httpOnly`, `sameSite` cookie (https only on the live site)
 - every dashboard route checks the role on the server

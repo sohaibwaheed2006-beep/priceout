@@ -1,11 +1,12 @@
 // "My history" page (/history): what the logged-in user searched, opened and checked, newest first.
-// The log out button is here too.
+// It is a tab of the account pages (see components/AccountHeader.jsx).
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useFetch } from '../hooks/useFetch.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { api } from '../services/api.js';
+import { AccountHeader } from '../components/AccountHeader.jsx';
 import { EmptyState, ErrorState } from '../components/StateMessages.jsx';
 import { Skeleton } from '../components/Skeleton.jsx';
 import { ScaleIcon, SearchIcon, TagIcon, XIcon } from '../components/Icons.jsx';
@@ -53,7 +54,10 @@ export default function HistoryPage() {
         {!ready ? (
           <HistorySkeleton />
         ) : user ? (
-          <HistoryList />
+          <>
+            <AccountHeader />
+            <HistoryList />
+          </>
         ) : (
           <EmptyState
             icon="🔒"
@@ -82,11 +86,10 @@ function HistorySkeleton() {
 }
 
 function HistoryList() {
-  const { user, logout } = useAuth();
   const { data, loading, error, retry } = useFetch((signal) => api.history({ signal }), []);
-  const [problem, setProblem] = useState(''); // message when deleting or logging out fails
+  const [problem, setProblem] = useState(''); // message when deleting fails
 
-  // Runs a delete or log out request and shows a message if it fails
+  // Runs a delete request and shows a message if it fails
   const run = async (action) => {
     setProblem('');
     try {
@@ -114,24 +117,14 @@ function HistoryList() {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">My history</h1>
-          <p className="mt-1 text-sm break-words text-slate-500 dark:text-slate-400">
-            Logged in as {user.name} ({user.email})
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {entries.length > 0 && (
-            <button type="button" onClick={removeAll} className="btn-ghost">
-              Clear history
-            </button>
-          )}
-          <button type="button" onClick={() => run(logout)} className="btn-secondary">
-            Log out
+      {entries.length > 0 && (
+        <div className="mb-3 flex items-center justify-between gap-4">
+          <p className="text-sm text-slate-500 dark:text-slate-400">What you searched, opened and checked, newest first.</p>
+          <button type="button" onClick={removeAll} className="btn-ghost shrink-0">
+            Clear history
           </button>
         </div>
-      </div>
+      )}
 
       {problem && (
         <p className="mb-4 text-sm text-rose-600 dark:text-rose-400" role="alert">

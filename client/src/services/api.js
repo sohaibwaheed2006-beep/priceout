@@ -70,6 +70,9 @@ export const api = {
   signup: (details) => request('/auth/signup', { method: 'POST', body: details }),
   login: (details) => request('/auth/login', { method: 'POST', body: details }),
   demoAccount: (role) => request('/auth/demo', { method: 'POST', body: { role } }),
+  changePassword: (details) => request('/auth/password', { method: 'POST', body: details }),
+  updateName: (name) => request('/auth/me', { method: 'PATCH', body: { name } }),
+  deleteAccount: (password) => request('/auth/delete', { method: 'POST', body: { password } }),
   logout: () => request('/auth/logout', { method: 'POST' }),
 
   // History of the logged-in user
@@ -77,11 +80,22 @@ export const api = {
   deleteHistory: (id) => request(`/history/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   clearHistory: () => request('/history', { method: 'DELETE' }),
 
-  // Dashboard: statistics and products (manager), users (admin)
+  // Wishlist and reports of the logged-in user
+  wishlist: ({ signal } = {}) => request('/wishlist', { signal }),
+  addToWishlist: (productId) => request(`/wishlist/${productId}`, { method: 'PUT' }),
+  removeFromWishlist: (productId) => request(`/wishlist/${productId}`, { method: 'DELETE' }),
+  sendReport: (report) => request('/reports', { method: 'POST', body: report }),
+
+  // Dashboard: statistics, products and reports (manager), users and activity log (admin)
   manageStats: ({ signal } = {}) => request('/manage/stats', { signal }),
-  manageProducts: (q, { signal } = {}) => request(`/manage/products?${queryString({ q })}`, { signal }),
+  manageProducts: (filters, { signal } = {}) => request(`/manage/products?${queryString(filters)}`, { signal }),
   setProductHidden: (id, hidden) => request(`/manage/products/${id}`, { method: 'PATCH', body: { hidden } }),
+  manageReports: (status, { signal } = {}) => request(`/manage/reports?${queryString({ status })}`, { signal }),
+  handleReport: (id, status) => request(`/manage/reports/${id}`, { method: 'PATCH', body: { status } }),
+  createUser: (details) => request('/manage/users', { method: 'POST', body: details }),
+  setUserBlocked: (id, blocked) => request(`/manage/users/${id}`, { method: 'PATCH', body: { blocked } }),
   manageUsers: ({ signal } = {}) => request('/manage/users', { signal }),
   setUserRole: (id, role) => request(`/manage/users/${id}`, { method: 'PATCH', body: { role } }),
   deleteUser: (id) => request(`/manage/users/${id}`, { method: 'DELETE' }),
+  manageActivity: ({ signal } = {}) => request('/manage/activity', { signal }),
 };

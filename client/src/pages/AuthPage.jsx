@@ -1,26 +1,14 @@
 // "Log in" page (/login) and "Create account" page (/signup).
-// Both are the same form; signing up only has one more field (the name).
+// Both are the same form; signing up also asks for the name, and for the email a second time.
 // On a computer there is a coloured panel next to the form that says what an account is for.
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
-import { ROLES, hasRole } from '../utils/roles.js';
-import {
-  AlertIcon,
-  EyeIcon,
-  EyeOffIcon,
-  LockIcon,
-  LogoMark,
-  MailIcon,
-  ScaleIcon,
-  SearchIcon,
-  TagIcon,
-  UserIcon,
-} from '../components/Icons.jsx';
-
-const DEMO_LABELS = { user: 'User', manager: 'Manager', admin: 'Admin' };
+import { ROLES, ROLE_LABEL, hasRole } from '../utils/roles.js';
+import { FormField, PasswordField } from '../components/FormField.jsx';
+import { AlertIcon, LogoMark, MailIcon, ScaleIcon, SearchIcon, TagIcon, UserIcon } from '../components/Icons.jsx';
 
 export default function AuthPage({ mode }) {
   const isSignup = mode === 'signup';
@@ -31,17 +19,19 @@ export default function AuthPage({ mode }) {
   const { state } = useLocation(); // state.from = the page the shopper came from
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [confirmEmail, setConfirmEmail] = useState(''); // only used when signing up
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   // Logged in (just now or before): go back to the page they came from.
   // From the home page, managers and admins go to their dashboard.
   if (user) {
-    const start = hasRole(user.role, 'manager') ? '/dashboard' : '/';
-    const cameFrom = state?.from;
-    return <Navigate to={cameFrom && cameFrom !== '/' ? cameFrom : start} replace />;
+    const isManager = hasRole(user.role, 'manager');
+    let next = state?.from || '/';
+    if (next === '/' && isManager) next = '/dashboard';
+    if (next.startsWith('/dashboard') && !isManager) next = '/'; // normal users cannot open the dashboard
+    return <Navigate to={next} replace />;
   }
 
   // Runs a request and shows the message if it fails
@@ -56,8 +46,12 @@ export default function AuthPage({ mode }) {
     setBusy(false);
   };
 
+  // Typing the email twice finds typing mistakes. Big and small letters do not matter.
+  const emailsMatch = email.trim().toLowerCase() === confirmEmail.trim().toLowerCase();
+
   const submit = (e) => {
     e.preventDefault();
+    if (isSignup && !emailsMatch) return setError('The two email addresses are not the same.');
     run(() => (isSignup ? signup({ name, email, password }) : login({ email, password })));
   };
 
@@ -93,7 +87,7 @@ export default function AuthPage({ mode }) {
           {/* The browser checks required, type="email" and minLength before submitting; the server checks again */}
           <form onSubmit={submit} className="mt-6 space-y-4">
             {isSignup && (
-              <Field
+              <FormField
                 label="Name"
                 icon={UserIcon}
                 value={name}
@@ -104,7 +98,7 @@ export default function AuthPage({ mode }) {
                 maxLength={50}
               />
             )}
-            <Field
+            <FormField
               label="Email"
               icon={MailIcon}
               type="email"
@@ -114,27 +108,26 @@ export default function AuthPage({ mode }) {
               placeholder="you@example.com"
               maxLength={100}
             />
-            <Field
+            {isSignup && (
+              <FormField
+                label="Confirm email"
+                icon={MailIcon}
+                type="email"
+                value={confirmEmail}
+                onChange={(e) => setConfirmEmail(e.target.value)}
+                autoComplete="off"
+                placeholder="Type your email again"
+                maxLength={100}
+                error={confirmEmail.length >= email.length && !emailsMatch ? 'This is not the same email address.' : undefined}
+              />
+            )}
+            <PasswordField
               label="Password"
-              icon={LockIcon}
-              type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={isSignup ? 'new-password' : 'current-password'}
-              placeholder="At least 8 characters"
-              minLength={8}
-              maxLength={100}
               hint={isSignup ? 'Please remember it, because it cannot be reset.' : undefined}
-            >
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              >
-                {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-              </button>
-            </Field>
+            />
 
             {error && (
               <p
@@ -163,7 +156,7 @@ export default function AuthPage({ mode }) {
                     onClick={() => fillDemo(role)}
                     className="btn-secondary px-2"
                   >
-                    {DEMO_LABELS[role]}
+                    {ROLE_LABEL[role]}
                   </button>
                 ))}
               </div>
@@ -220,33 +213,5 @@ function Tab({ to, state, active, children }) {
     >
       {children}
     </Link>
-  );
-}
-
-// One input with its label and icon. children = something on the right side (the show password button).
-function Field({ label, icon: Icon, hint, children, ...inputProps }) {
-  const id = useId(); // connects the label and the hint to the input
-  return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium">
-        {label}
-      </label>
-      <div className="relative mt-1">
-        <Icon className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
-        <input
-          id={id}
-          required
-          aria-describedby={hint ? `${id}-hint` : undefined}
-          className={`input py-3 pl-11 ${children ? 'pr-11' : ''}`}
-          {...inputProps}
-        />
-        {children}
-      </div>
-      {hint && (
-        <p id={`${id}-hint`} className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {hint}
-        </p>
-      )}
-    </div>
   );
 }

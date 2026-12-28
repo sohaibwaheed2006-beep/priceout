@@ -20,3 +20,12 @@ export function readToken(token) {
     return null; // changed by somebody, too old, or not a token at all
   }
 }
+
+/**
+ * Was this token made before the user changed the password? Then it is refused, so changing the
+ * password logs out every other browser. iat = "issued at", the second in which the token was made.
+ */
+export function isTokenOutdated(payload, user) {
+  if (!user.passwordChangedAt) return false;
+  return payload.iat * 1000 < user.passwordChangedAt.getTime();
+}

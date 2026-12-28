@@ -1,243 +1,137 @@
-// Dashboard page (/dashboard). What it shows depends on the role:
-// managers see the statistics and the products, admins also see the user accounts.
+// The frame around every dashboard page (/dashboard/...): title, log out button and the menu.
+// The menu has a Manager section and an Admin section. Managers only get the first one.
 // Hiding things here is only for looks: the server checks the role again on every request.
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useFetch } from '../hooks/useFetch.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
-import { api } from '../services/api.js';
-import { EmptyState, ErrorState } from '../components/StateMessages.jsx';
-import { PageSkeleton, Skeleton } from '../components/Skeleton.jsx';
-import { formatPrice, formatRelativeTime } from '../utils/format.js';
-import { ROLES, hasRole } from '../utils/roles.js';
+import { EmptyState } from '../components/StateMessages.jsx';
+import { RoleBadge } from '../components/RoleBadge.jsx';
+import { PageSkeleton } from '../components/Skeleton.jsx';
+import { ClockIcon, DashboardIcon, FlagIcon, TagIcon, UsersIcon } from '../components/Icons.jsx';
+import { hasRole } from '../utils/roles.js';
+
+const SECTIONS = [
+  {
+    title: 'Manager',
+    role: 'manager', // the lowest role that may open these pages
+    links: [
+      { to: '/dashboard', label: 'Overview', icon: DashboardIcon },
+      { to: '/dashboard/products', label: 'Products', icon: TagIcon },
+      { to: '/dashboard/reports', label: 'Reports', icon: FlagIcon },
+    ],
+  },
+  {
+    title: 'Admin',
+    role: 'admin',
+    links: [
+      { to: '/dashboard/users', label: 'Users', icon: UsersIcon },
+      { to: '/dashboard/activity', label: 'Activity log', icon: ClockIcon },
+    ],
+  },
+];
 
 export default function DashboardPage() {
-  useDocumentTitle('Dashboard');
-  const { user, ready, logout } = useAuth();
+  const { user, ready } = useAuth();
+  const { pathname } = useLocation();
 
   if (!ready) return <PageSkeleton />;
-
-  // Visitors and normal users may not see this page
   if (!user || !hasRole(user.role, 'manager')) {
     return (
       <div className="container-page py-8">
-        <EmptyState
-          icon="🔒"
-          title={user ? 'You do not have access' : 'Please log in'}
-          message={user ? 'Your account cannot open this page.' : 'You need to log in to open this page.'}
-          action={
-            <Link to={user ? '/' : '/login'} state={{ from: '/dashboard' }} className="btn-primary">
-              {user ? 'Back to home' : 'Log in'}
-            </Link>
-          }
-        />
+        <NoAccess user={user} />
       </div>
     );
   }
 
+  const mySections = SECTIONS.filter((section) => hasRole(user.role, section.role));
+  // A manager can still type the address of an admin page, for example /dashboard/users
+  const page = pathname.replace(/\/$/, ''); // "/dashboard/" is the same page as "/dashboard"
+  const mayOpenPage = mySections.some((section) => section.links.some((link) => link.to === page));
+
   return (
-    <div className="container-page space-y-10 py-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {user.role === 'admin' ? 'Admin dashboard' : 'Manager dashboard'}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Logged in as {user.name} ({user.email})</p>
-        </div>
-        <button type="button" onClick={() => logout().catch((err) => window.alert(err.message))} className="btn-secondary">
-          Log out
-        </button>
+    <div className="container-page py-8">
+      <Header user={user} />
+      <div className="mt-6 grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
+        <Menu sections={mySections} />
+        {/* Outlet is the page that belongs to the address (see App.jsx) */}
+        <div className="min-w-0">{mayOpenPage ? <Outlet /> : <NoAccess user={user} />}</div>
       </div>
-      <Statistics />
-      <Products />
-      {hasRole(user.role, 'admin') && <Users />}
     </div>
   );
 }
 
-function Statistics() {
-  const { data, error, retry } = useFetch((signal) => api.manageStats({ signal }), []);
-  if (error) return <ErrorState title="Could not load the statistics" error={error} onRetry={retry} />;
+function Header({ user }) {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
 
-  const boxes = [
-    { label: 'Products saved', value: data?.products },
-    { label: 'Products hidden', value: data?.hiddenProducts },
-    { label: 'Prices saved', value: data?.savedPrices },
-    { label: 'User accounts', value: data?.users },
-  ];
+  const logOut = async () => {
+    try {
+      await logout();
+      navigate('/login');
+    } catch (err) {
+      window.alert(err.message);
+    }
+  };
+
   return (
-    <section aria-label="Statistics" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      {boxes.map((box) => (
-        <div key={box.label} className="card p-5">
-          <p className="text-sm text-slate-500 dark:text-slate-400">{box.label}</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums">{box.value === undefined ? '…' : box.value.toLocaleString()}</p>
+    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6 dark:border-slate-800">
+      <div className="min-w-0">
+        <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-3xl">
+          Dashboard <RoleBadge role={user.role} />
+        </h1>
+        <p className="mt-1 text-sm break-words text-slate-500 dark:text-slate-400">
+          {user.name} · {user.email}
+        </p>
+      </div>
+      <button type="button" onClick={logOut} className="btn-secondary">
+        Log out
+      </button>
+    </div>
+  );
+}
+
+// On a computer the menu is on the left, on a phone it is above the page
+function Menu({ sections }) {
+  const linkClass = ({ isActive }) =>
+    `flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap transition ${
+      isActive
+        ? 'bg-brand-600 text-white'
+        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+    }`;
+
+  return (
+    <nav aria-label="Dashboard" className="space-y-4 lg:space-y-6">
+      {sections.map((section) => (
+        <div key={section.title} className="grid grid-cols-2 gap-1 lg:grid-cols-1">
+          <h2 className="col-span-full px-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+            {section.title}
+          </h2>
+          {section.links.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end className={linkClass}>
+              <Icon className="h-4.5 w-4.5 shrink-0" />
+              {label}
+            </NavLink>
+          ))}
         </div>
       ))}
-    </section>
+    </nav>
   );
 }
 
-// Runs a change on the server, then loads the list again. The message is shown when it fails.
-function useAction(reload) {
-  const [problem, setProblem] = useState('');
-  const run = async (action) => {
-    setProblem('');
-    try {
-      await action();
-    } catch (err) {
-      setProblem(err.message);
-    }
-    reload();
-  };
-  return { problem, run };
-}
-
-function Problem({ message }) {
-  if (!message) return null;
+// Shown to visitors, and to accounts whose role is too low for the page
+function NoAccess({ user }) {
+  useDocumentTitle('No access');
+  const { pathname } = useLocation();
   return (
-    <p className="mb-3 text-sm text-rose-600 dark:text-rose-400" role="alert">
-      {message}
-    </p>
-  );
-}
-
-function Products() {
-  const [text, setText] = useState(''); // what is typed in the box
-  const [search, setSearch] = useState(''); // what was searched last
-  const { data, error, retry } = useFetch((signal) => api.manageProducts(search, { signal }), [search]);
-  const { problem, run } = useAction(retry);
-
-  const submit = (e) => {
-    e.preventDefault();
-    setSearch(text.trim());
-  };
-
-  return (
-    <section aria-labelledby="products-heading">
-      <h2 id="products-heading" className="text-xl font-bold tracking-tight">
-        Products
-      </h2>
-      <p className="mt-1 mb-4 text-sm text-slate-500 dark:text-slate-400">
-        Search the saved products and hide the wrong ones from the website. Leave the box empty to list the hidden products.
-      </p>
-      <form onSubmit={submit} className="mb-4 flex max-w-xl gap-2">
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Product title"
-          aria-label="Search saved products"
-          maxLength={80}
-          className="input"
-        />
-        <button type="submit" className="btn-primary">
-          Search
-        </button>
-      </form>
-      <Problem message={problem} />
-
-      {error ? (
-        <ErrorState title="Could not load the products" error={error} onRetry={retry} />
-      ) : !data ? (
-        <Skeleton className="h-24 rounded-2xl" />
-      ) : data.results.length === 0 ? (
-        <p className="card p-5 text-sm text-slate-500 dark:text-slate-400">
-          {search ? 'No saved product found.' : 'No products are hidden.'}
-        </p>
-      ) : (
-        <ul className="card divide-y divide-slate-100 dark:divide-slate-800">
-          {data.results.map((product) => (
-            <li key={product.id} className="flex items-center gap-3 p-4">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{product.title}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {product.storeName} · {formatPrice(product.price)}
-                  {product.hidden && ' · hidden'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => run(() => api.setProductHidden(product.id, !product.hidden))}
-                aria-label={`${product.hidden ? 'Show' : 'Hide'} ${product.title}`}
-                className="btn-secondary"
-              >
-                {product.hidden ? 'Show again' : 'Hide'}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function Users() {
-  const { user: me } = useAuth();
-  const { data, error, retry } = useFetch((signal) => api.manageUsers({ signal }), []);
-  const { problem, run } = useAction(retry);
-
-  const remove = (user) => {
-    if (!window.confirm(`Delete the account of ${user.name} (${user.email}) and its history?`)) return;
-    run(() => api.deleteUser(user.id));
-  };
-
-  return (
-    <section aria-labelledby="users-heading">
-      <h2 id="users-heading" className="text-xl font-bold tracking-tight">
-        Users
-      </h2>
-      <p className="mt-1 mb-4 text-sm text-slate-500 dark:text-slate-400">
-        Manage the accounts and their roles.
-      </p>
-      <Problem message={problem} />
-
-      {error ? (
-        <ErrorState title="Could not load the users" error={error} onRetry={retry} />
-      ) : !data ? (
-        <Skeleton className="h-24 rounded-2xl" />
-      ) : (
-        <ul className="card divide-y divide-slate-100 dark:divide-slate-800">
-          {data.results.map((user) => {
-            const isMe = user.id === me.id;
-            const locked = isMe || (me.demo && !user.demo); // the server refuses these changes too
-            return (
-              <li key={user.id} className="flex flex-wrap items-center gap-3 p-4">
-                <div className="min-w-0 flex-1 basis-48">
-                  <p className="truncate text-sm font-semibold">
-                    {user.name}
-                    {isMe && ' (you)'}
-                  </p>
-                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                    {user.email} · joined {formatRelativeTime(user.createdAt)}
-                  </p>
-                </div>
-                <select
-                  value={user.role}
-                  disabled={locked}
-                  onChange={(e) => run(() => api.setUserRole(user.id, e.target.value))}
-                  aria-label={`Role of ${user.name}`}
-                  className="input w-auto disabled:opacity-60"
-                >
-                  {ROLES.map((role) => (
-                    <option key={role} value={role}>
-                      {role}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={locked}
-                  onClick={() => remove(user)}
-                  aria-label={`Delete ${user.name}`}
-                  className="btn-secondary"
-                >
-                  Delete
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+    <EmptyState
+      icon="🔒"
+      title={user ? 'You do not have access' : 'Please log in'}
+      message={user ? 'Your account cannot open this page.' : 'You need to log in to open this page.'}
+      action={
+        <Link to={user ? '/' : '/login'} state={{ from: pathname }} className="btn-primary">
+          {user ? 'Back to home' : 'Log in'}
+        </Link>
+      }
+    />
   );
 }

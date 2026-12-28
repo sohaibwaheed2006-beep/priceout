@@ -7,7 +7,7 @@ import jwt from 'jsonwebtoken';
 import { getTokenFromCookie, requireRole } from '../src/middleware/auth.js';
 import { config } from '../src/config/env.js';
 import { hasRole } from '../src/utils/roles.js';
-import { createToken, readToken } from '../src/utils/token.js';
+import { createToken, isTokenOutdated, readToken } from '../src/utils/token.js';
 
 config.jwtSecret = 'secret-only-for-these-tests';
 
@@ -57,6 +57,13 @@ test('changed, unsigned, expired and foreign tokens are refused', () => {
   assert.equal(readToken(jwt.sign({ id: 'abc' }, config.jwtSecret, { expiresIn: -1 })), null);
   assert.equal(readToken(jwt.sign({ id: 'abc' }, 'another-secret')), null);
   assert.equal(readToken('not a token'), null);
+});
+
+test('tokens from before a password change are refused, newer ones are not', () => {
+  const token = { iat: 1000 }; // made in second 1000
+  assert.equal(isTokenOutdated(token, { passwordChangedAt: null }), false); // never changed
+  assert.equal(isTokenOutdated(token, { passwordChangedAt: new Date(1001 * 1000) }), true);
+  assert.equal(isTokenOutdated(token, { passwordChangedAt: new Date(1000 * 1000) }), false); // the new token itself
 });
 
 test('a higher role includes the lower roles, but not the other way around', () => {

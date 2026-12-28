@@ -10,8 +10,15 @@ import ItemPage from './pages/ItemPage.jsx';
 import NearbyPage from './pages/NearbyPage.jsx';
 import PriceCheckPage from './pages/PriceCheckPage.jsx';
 import AuthPage from './pages/AuthPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
+import WishlistPage from './pages/WishlistPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
+import OverviewPage from './pages/dashboard/OverviewPage.jsx';
+import ProductsPage from './pages/dashboard/ProductsPage.jsx';
+import ReportsPage from './pages/dashboard/ReportsPage.jsx';
+import UsersPage from './pages/dashboard/UsersPage.jsx';
+import ActivityPage from './pages/dashboard/ActivityPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 export default function App() {
@@ -42,8 +49,17 @@ export default function App() {
           {/* key: changing between the two forms starts with empty fields */}
           <Route path="/login" element={<AuthPage key="login" mode="login" />} />
           <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/history" element={<HistoryPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/wishlist" element={<WishlistPage />} />
+          {/* DashboardPage is the frame with the menu, the routes inside it are its pages */}
+          <Route path="/dashboard" element={<DashboardPage />}>
+            <Route index element={<OverviewPage />} />
+            <Route path="products" element={<ProductsPage />} />
+            <Route path="reports" element={<ReportsPage />} />
+            <Route path="users" element={<UsersPage />} />
+            <Route path="activity" element={<ActivityPage />} />
+          </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

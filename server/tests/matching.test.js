@@ -71,6 +71,7 @@ test('a TV search returns TVs, not LED candles or wall mounts', () => {
 
 test('accessories are dropped, but similar looking products are kept', () => {
   assert.equal(isRelevant('Infinix Hot 4 X557 BL-39AX 4000mAh Battery', 'infinix hot'), false);
+  assert.equal(isRelevant('Spigen iPhone 16 Plus / 15 Plus GLAS.tR EZ Fit Clear - 2 Pack', 'iphone 15'), false);
   assert.ok(isRelevant('GREEN AIR CIRCULATOR STAND FAN', 'fan')); // a stand fan is not a stand
   assert.ok(isRelevant('Natural Skin Radiant Serum 30ml', 'serum'));
 });

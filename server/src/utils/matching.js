@@ -24,7 +24,7 @@ const GENERIC_WORDS = new Set(
 // Words that mean "this is an accessory, not the product itself"
 const ACCESSORY_WORDS = [
   'case', 'cover', 'protector', 'tempered', 'glass', 'charger', 'cable', 'adapter', 'pouch', 'strap', 'holder', 'stand',
-  'sticker', 'mount', 'bracket', 'tripod', 'griddle', 'liner',
+  'sticker', 'mount', 'bracket', 'tripod', 'griddle', 'liner', 'glas.tr', // "GLAS.tR" is how Spigen writes glass
 ];
 
 // Words that make a different version of a product ("iPhone 16" vs "iPhone 16 Pro Max")

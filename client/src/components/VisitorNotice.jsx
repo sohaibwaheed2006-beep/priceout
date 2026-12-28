@@ -6,14 +6,15 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { AlertIcon, XIcon } from './Icons.jsx';
 
 // These pages already talk about logging in
-const PAGES_WITHOUT_NOTICE = ['/login', '/signup', '/history', '/dashboard'];
+const PAGES_WITHOUT_NOTICE = ['/login', '/signup', '/profile', '/history', '/wishlist'];
 
 export function VisitorNotice() {
   const { user, ready } = useAuth();
   const { pathname, search } = useLocation();
   const [closed, setClosed] = useState(false); // comes back when the website is opened again
 
-  if (!ready || user || closed || PAGES_WITHOUT_NOTICE.includes(pathname)) return null;
+  if (!ready || user || closed) return null;
+  if (PAGES_WITHOUT_NOTICE.includes(pathname) || pathname.startsWith('/dashboard')) return null;
 
   const cameFrom = { from: pathname + search }; // after logging in, return to this page
   return (
